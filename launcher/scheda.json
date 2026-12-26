@@ -1,0 +1,15 @@
+{
+  "nome": "PalVideo",
+  "tipo": "app",
+  "breve": "Video e Shorts di YouTube in una finestra leggera",
+  "descrizione": "Guarda video e Shorts di YouTube senza aprire il browser. Ci sono ricerca, categorie, canali seguiti, Guarda dopo e cronologia.\n\nSe vuoi, colleghi l'account che hai già nel browser: così vedi i tuoi consigliati e puoi scrivere commenti. Funziona anche senza.\n\nRiprende i video da dove li avevi lasciati e ha qualità, sottotitoli, capitoli e velocità.",
+  "logo": "logo.png",
+  "immagini": ["1.png", "2.png"],
+  "flatpak": "org.palvideo.PalVideo",
+  "pacchetti": [
+    { "sistema": "linux", "forma": "flatpak", "file": "PalVideo-{v}.flatpak" },
+    { "sistema": "linux", "forma": "appimage", "file": "PalVideo-{v}-x86_64.AppImage" },
+    { "sistema": "linux", "forma": "deb", "file": "palvideo_{v}_amd64.deb" },
+    { "sistema": "windows", "forma": "installer", "file": "PalVideo-{v}-setup.exe", "chiave": "PalVideo" }
+  ]
+}
