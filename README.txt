@@ -34,7 +34,7 @@ Recommendations
 
 Updates: once a day PalVideo checks GitHub for a new version and offers it with a button at the top;
   yt-dlp, which opens the videos, updates itself from PyPI. Turn this off with "Automatic updates" in
-  the menu.
+  the menu. If you installed PalVideo from PalLauncher, PalLauncher updates it.
 
 If videos stop opening, YouTube has changed something: use "Update yt-dlp" in the menu at the top
 right. It downloads the new version from PyPI.

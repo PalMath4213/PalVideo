@@ -38,7 +38,7 @@ Lingua: italiano o inglese, dal menu in alto a destra (all'inizio segue il siste
 
 Aggiornamenti: una volta al giorno PalVideo guarda su GitHub se c'è una versione nuova e la propone con
   un pulsante in alto; yt-dlp, che serve ad aprire i video, si aggiorna da solo da PyPI. Si spegne con
-  «Aggiornamenti automatici» nel menu.
+  «Aggiornamenti automatici» nel menu. Se l'hai installato da PalLauncher, PalVideo lo aggiorna lui.
 
 Se i video smettono di aprirsi, YouTube ha cambiato qualcosa: usa «Aggiorna yt-dlp» nel menu
 in alto a destra. Scarica da PyPI la versione nuova.

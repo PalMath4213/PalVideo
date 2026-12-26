@@ -23,6 +23,8 @@ EN = {
     "Cancello la cronologia di PalVideo? Non si può annullare.": "Clear PalVideo's history? This can't be undone.",
     "Aggiornamenti automatici": "Automatic updates",
     "Cerca aggiornamenti ({})": "Check for updates ({})",
+    "Aggiorna yt-dlp da solo": "Update yt-dlp automatically",
+    "PalVideo {} si aggiorna da PalLauncher": "PalVideo {} is updated by PalLauncher",
     "La risposta di GitHub non è quella prevista.": "GitHub sent an unexpected reply.",
     "PalVideo è già aggiornato ({}).": "PalVideo is already up to date ({}).",
     "Aggiorna alla {}": "Update to {}", "Scarico…": "Downloading…", "Riavvia per aggiornare": "Restart to update",

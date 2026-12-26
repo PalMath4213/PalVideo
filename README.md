@@ -17,10 +17,10 @@ A lightweight window for YouTube videos and Shorts, on Linux and Windows. No bro
 
 | System | File | How |
 |---|---|---|
-| Bazzite, Fedora, any Linux with Flatpak | `PalVideo-1.5.1.flatpak` | `flatpak install --user PalVideo-1.5.1.flatpak` |
-| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palvideo_1.5.1_amd64.deb` | `sudo apt install ./palvideo_1.5.1_amd64.deb` |
-| Any Linux, **without installing** | `PalVideo-1.5.1-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
-| Windows 10/11 (experimental) | `PalVideo-1.5.1-setup.exe` | double-click |
+| Bazzite, Fedora, any Linux with Flatpak | `PalVideo-1.5.2.flatpak` | `flatpak install --user PalVideo-1.5.2.flatpak` |
+| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palvideo_1.5.2_amd64.deb` | `sudo apt install ./palvideo_1.5.2_amd64.deb` |
+| Any Linux, **without installing** | `PalVideo-1.5.2-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
+| Windows 10/11 (experimental) | `PalVideo-1.5.2-setup.exe` | double-click |
 
 All files are on the [Releases](../../releases/latest) page. They are for 64-bit PCs (x86-64).
 
@@ -32,24 +32,24 @@ SmartScreen may show a warning: choose **More info**, then **Run anyway**.
 **Bazzite, Fedora and any Linux with Flatpak**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.5.1/PalVideo-1.5.1.flatpak
-flatpak install --user ./PalVideo-1.5.1.flatpak
+curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.5.2/PalVideo-1.5.2.flatpak
+flatpak install --user ./PalVideo-1.5.2.flatpak
 flatpak run org.palvideo.PalVideo
 ```
 
 **Debian, Ubuntu, Mint**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.5.1/palvideo_1.5.1_amd64.deb
-sudo apt install ./palvideo_1.5.1_amd64.deb
+curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.5.2/palvideo_1.5.2_amd64.deb
+sudo apt install ./palvideo_1.5.2_amd64.deb
 ```
 
 **Without installing (AppImage)**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.5.1/PalVideo-1.5.1-x86_64.AppImage
-chmod +x PalVideo-1.5.1-x86_64.AppImage
-./PalVideo-1.5.1-x86_64.AppImage
+curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.5.2/PalVideo-1.5.2-x86_64.AppImage
+chmod +x PalVideo-1.5.2-x86_64.AppImage
+./PalVideo-1.5.2-x86_64.AppImage
 ```
 
 ## Your account and your data

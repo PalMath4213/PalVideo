@@ -2,6 +2,7 @@
 # Crea i pacchetti in pacchetti/pronti.
 #   ./pacchetti/crea.sh                    tutti
 #   ./pacchetti/crea.sh flatpak deb        solo alcuni (flatpak deb appimage exe aggiornamento)
+#   ./pacchetti/crea.sh flatpak-launcher appimage-launcher exe-launcher   quelli che installa PalLauncher
 # Servono: python3 con pip, curl, podman, flatpak con org.freedesktop.Platform 25.08.
 set -euo pipefail
 ID=org.palvideo.PalVideo
@@ -26,7 +27,7 @@ cache="${XDG_CACHE_HOME:-$HOME/.cache}/palvideo-pacchetti"
 work="$(mktemp -d -p "$HOME/.cache")"      # non in /tmp, che sta in RAM
 trap 'rm -rf -- "${work:?}"' EXIT
 mkdir -p "$pronti" "$cache"
-[ $# -gt 0 ] || set -- flatpak deb appimage exe aggiornamento
+[ $# -gt 0 ] || set -- flatpak deb appimage exe aggiornamento flatpak-launcher appimage-launcher exe-launcher
 
 nel() {  # mpv|attrezzi, comando nel contenitore
   local immagine=localhost/palvideo-$1
@@ -63,6 +64,14 @@ crea_aggiornamento() {  # solo il codice: lo scarica l'aggiornatore dell'app
   (cd "$radice" && python3 -m zipfile -c "$fatto" "${FILE[@]}")
 }
 
+segna() {  # cartella del programma, "-launcher" o niente: con il file «launcher» l'app non si aggiorna da sola
+  rm -f "$1/launcher"
+  [ -z "$2" ] || touch "$1/launcher"
+}
+crea_flatpak-launcher() { crea_flatpak -launcher; }
+crea_appimage-launcher() { crea_appimage -launcher; }
+crea_exe-launcher() { crea_exe -launcher; }
+
 base_linux() {  # uguale per flatpak, deb e AppImage
   [ ! -d "$work/linux" ] || return 0
   mkdir -p "$work/linux/bin"
@@ -80,7 +89,7 @@ compila() {  # Python già compilato: nei pacchetti non si può scrivere e ogni 
   "${2:-$work/python/bin/python3}" -m compileall -q -j0 --invalidation-mode unchecked-hash "$1"
 }
 
-crea_flatpak() {
+prepara_flatpak() {
   base_linux
   local d="$work/flatpak"
   flatpak build-init "$d" $ID org.freedesktop.Platform org.freedesktop.Platform $RUNTIME
@@ -98,8 +107,13 @@ crea_flatpak() {
   while read -r c; do permessi+=("--filesystem=$c:ro"); done < <(python3 "$radice/accessi.py" --flatpak)
   flatpak build-finish "$d" --command=palvideo --share=network --share=ipc --socket=x11 --socket=pulseaudio --device=dri \
     "${permessi[@]}"
-  flatpak build-export "$work/repo" "$d" stable >/dev/null
-  flatpak build-bundle "$work/repo" "$pronti/PalVideo-$VERSIONE.flatpak" $ID stable \
+}
+
+crea_flatpak() {  # [-launcher]
+  [ -d "$work/flatpak" ] || prepara_flatpak
+  segna "$work/flatpak/files/palvideo" "${1-}"
+  flatpak build-export "$work/repo${1-}" "$work/flatpak" stable >/dev/null
+  flatpak build-bundle "$work/repo${1-}" "$pronti/PalVideo-$VERSIONE${1-}.flatpak" $ID stable \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 }
 
@@ -130,9 +144,9 @@ C
   nel attrezzi dpkg-deb --root-owner-group -Zxz --build /work/deb "/pronti/palvideo_${VERSIONE}_amd64.deb" >/dev/null
 }
 
-crea_appimage() {  # il runtime ufficiale (fisso) seguito dal programma compresso
+prepara_appimage() {
   base_linux
-  local d="$work/appimage" fatto="$pronti/PalVideo-$VERSIONE-x86_64.AppImage"
+  local d="$work/appimage"
   scarica appimage-runtime-20251108 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d \
     https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
   cp -r "$work/linux" "$d"
@@ -148,13 +162,19 @@ crea_appimage() {  # il runtime ufficiale (fisso) seguito dal programma compress
   ln -s $ID.svg "$d/.DirIcon"
   ln -s palvideo "$d/AppRun"
   chmod -R u=rwX,go=rX "$d"
+}
+
+crea_appimage() {  # [-launcher]: il runtime ufficiale (fisso) seguito dal programma compresso
+  local fatto="$pronti/PalVideo-$VERSIONE-x86_64${1-}.AppImage"
+  [ -d "$work/appimage" ] || prepara_appimage
+  segna "$work/appimage" "${1-}"
   nel attrezzi mksquashfs /work/appimage /work/appimage.squashfs -root-owned -noappend -no-progress -quiet \
     -comp zstd -Xcompression-level 22 -b 1M
   cat "$cache/appimage-runtime-20251108" "$work/appimage.squashfs" > "$fatto"
   chmod 755 "$fatto"
 }
 
-crea_exe() {
+prepara_exe() {
   local d="$work/win"
   mkdir -p "$d/bin"
   librerie "$d/librerie" win_amd64 $PYSIDE_WIN 3.12
@@ -173,9 +193,15 @@ crea_exe() {
     for l in 16 32 48 64 128 256; do rsvg-convert -w $l -h $l /palvideo/icona.svg -o i$l.png; done
     icotool -c -o palvideo.ico i16.png i32.png i48.png i64.png i128.png i256.png
     echo "1 ICON \"palvideo.ico\"" > r.rc && x86_64-w64-mingw32-windres r.rc r.o
-    x86_64-w64-mingw32-gcc -O2 -s -municode -mwindows /palvideo/pacchetti/windows/avvio.c r.o -o win/PalVideo.exe
+    x86_64-w64-mingw32-gcc -O2 -s -municode -mwindows /palvideo/pacchetti/windows/avvio.c r.o -o win/PalVideo.exe'
+}
+
+crea_exe() {  # [-launcher]
+  [ -d "$work/win" ] || prepara_exe
+  segna "$work/win" "${1-}"
+  nel attrezzi sh -ec '
     makensis -V2 -INPUTCHARSET UTF8 -DVERSIONE='"$VERSIONE"' -DSRC=/work/win -DICONA=/work/palvideo.ico \
-      "-DOUT=/pronti/PalVideo-'"$VERSIONE"'-setup.exe" /palvideo/pacchetti/windows/palvideo.nsi'
+      "-DOUT=/pronti/PalVideo-'"$VERSIONE"'-setup'"${1-}"'.exe" /palvideo/pacchetti/windows/palvideo.nsi'
 }
 
 for t in "$@"; do echo "== $t"; "crea_$t"; done

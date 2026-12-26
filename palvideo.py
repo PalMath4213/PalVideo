@@ -17,13 +17,14 @@ import time
 import zipfile
 from importlib import metadata
 
-VERSIONE = "1.5.1"
+VERSIONE = "1.5.2"
 ID = "org.palvideo.PalVideo"
 PACCHETTO = 1       # aumenta quando un aggiornamento ha bisogno anche di librerie nuove
 PAGINA_VERSIONI = "https://github.com/PalMath4213/PalVideo/releases/latest"
 NOVITA = "https://api.github.com/repos/PalMath4213/PalVideo/releases/latest"
 QUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.environ.get("PALVIDEO_BASE") or QUI       # dove sono mpv e le librerie, anche dopo un aggiornamento
+DA_LAUNCHER = os.path.isfile(os.path.join(BASE, "launcher"))    # edizione che aggiorna PalLauncher: niente aggiornatore
 WINDOWS = os.name == "nt"
 CASA = os.path.expanduser("~")
 
@@ -113,7 +114,7 @@ def avvia_aggiornato():
         sys.exit()
 
 
-if __name__ == "__main__" and "PALVIDEO_BASE" not in os.environ:
+if __name__ == "__main__" and "PALVIDEO_BASE" not in os.environ and not DA_LAUNCHER:
     avvia_aggiornato()
 
 
@@ -1279,11 +1280,15 @@ class Finestra(QWidget):
         a.setChecked(self.dati["successivo"])
         a.toggled.connect(lambda si: self.imposta("successivo", si))
         m.addSeparator()
-        a = m.addAction(T("Aggiornamenti automatici"))
+        a = m.addAction(T("Aggiorna yt-dlp da solo") if DA_LAUNCHER else T("Aggiornamenti automatici"))
         a.setCheckable(True)
         a.setChecked(self.dati["aggiorna"])
         a.toggled.connect(lambda si: self.imposta("aggiorna", si))
-        m.addAction(T("Cerca aggiornamenti ({})").format(VERSIONE)).triggered.connect(lambda: self.cerca_aggiornamenti())
+        if DA_LAUNCHER:
+            m.addAction(T("PalVideo {} si aggiorna da PalLauncher").format(VERSIONE)).setEnabled(False)
+        else:
+            m.addAction(T("Cerca aggiornamenti ({})").format(VERSIONE)).triggered.connect(
+                lambda: self.cerca_aggiornamenti())
         m.addAction(T("Aggiorna yt-dlp ({})").format(self.ytdlp)).triggered.connect(lambda: self.aggiorna_ytdlp())
         m.addSeparator()
         m.addAction(T("Cancella la cronologia…")).triggered.connect(self.cancella_cronologia)
@@ -1337,7 +1342,8 @@ class Finestra(QWidget):
         if self.dati["aggiorna"] and abs(time.time() - self.dati["controllo"]) > 20 * 3600:
             self.dati["controllo"] = int(time.time())
             salva_dati(self.dati)
-            self.cerca_aggiornamenti(lambda _: None)
+            if not DA_LAUNCHER:
+                self.cerca_aggiornamenti(lambda _: None)
             self.aggiorna_ytdlp(lambda _: None)
 
     def cerca_aggiornamenti(self, avviso=None):
