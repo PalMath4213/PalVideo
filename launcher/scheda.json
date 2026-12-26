@@ -7,6 +7,9 @@
   "immagini": ["1.png", "2.png"],
   "flatpak": "org.palvideo.PalVideo",
   "pacchetti": [
+    { "sistema": "linux", "forma": "flatpak", "file": "PalVideo-{v}-launcher.flatpak", "launcher": true },
+    { "sistema": "linux", "forma": "appimage", "file": "PalVideo-{v}-x86_64-launcher.AppImage", "launcher": true },
+    { "sistema": "windows", "forma": "installer", "file": "PalVideo-{v}-setup-launcher.exe", "chiave": "PalVideo", "launcher": true },
     { "sistema": "linux", "forma": "flatpak", "file": "PalVideo-{v}.flatpak" },
     { "sistema": "linux", "forma": "appimage", "file": "PalVideo-{v}-x86_64.AppImage" },
     { "sistema": "linux", "forma": "deb", "file": "palvideo_{v}_amd64.deb" },
