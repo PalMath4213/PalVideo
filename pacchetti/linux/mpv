@@ -1,0 +1,4 @@
+#!/bin/sh
+qui="$(dirname "$(readlink -f "$0")")"
+[ -z "$PALVIDEO_RISERVA" ] || export LD_LIBRARY_PATH="$PALVIDEO_RISERVA${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$qui/../mpv/mpv" "$@"

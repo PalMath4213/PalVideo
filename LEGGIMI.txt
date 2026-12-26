@@ -1,0 +1,49 @@
+PalVideo - video e Shorts di YouTube in una finestra leggera
+
+Avvio dai sorgenti: ./avvia.sh [link di YouTube]
+  Servono python3 con PySide6 e yt-dlp, e mpv. Nei pacchetti c'è già tutto.
+
+Sezioni
+  Home          categorie e, con l'account, i tuoi consigliati
+  Shorts        rotella o frecce per passare al successivo
+  Seguiti       canali seguiti e iscrizioni dell'account
+  Guarda dopo   l'orologio che appare passando su un video
+  Cronologia    riprende i video da dove eri rimasto
+  Tasto destro su un video: canale, copia link, togli dalla cronologia
+  Pulsante in alto a destra: colore, lingua, video successivo, cancella cronologia
+
+Commenti: accanto ai video nella linguetta «Commenti», negli Shorts con il pulsante in basso. Per leggerli
+  non serve l'account; per scriverli sì. Escono con il tuo nome su YouTube e li vedono tutti: partono solo
+  premendo «Pubblica» (o Ctrl+Invio).
+
+Tasti mentre guardi
+  Spazio o clic        pausa
+  Frecce sx / dx       indietro / avanti (J e L: 10 secondi)
+  Rotella, frecce      volume nei video, Short precedente / successivo negli Shorts
+  Doppio clic, F       schermo intero
+  M                    muto
+  [ e ]                velocità
+  Esc                  torna all'elenco
+
+Consigliati
+  «Collega account» usa l'accesso a YouTube già presente in un browser: Firefox, Brave, Chrome,
+  Chromium, Edge, Vivaldi, Opera e altri Chromium. Home mostra i tuoi consigliati, Shorts il tuo
+  flusso, Seguiti anche le tue iscrizioni.
+  Ripremere la scheda aperta torna ai consigliati dopo una ricerca.
+  I video si riproducono senza account, quindi non entrano nella cronologia di YouTube.
+  Con un Chromium su Linux il portafogli di KDE può chiederti il permesso: serve la chiave dei cookie.
+  Su Windows i Chromium recenti non lasciano leggere i cookie ad altri programmi: usa Firefox.
+
+Lingua: italiano o inglese, dal menu in alto a destra (all'inizio segue il sistema).
+
+Aggiornamenti: una volta al giorno PalVideo guarda su GitHub se c'è una versione nuova e la propone con
+  un pulsante in alto; yt-dlp, che serve ad aprire i video, si aggiorna da solo da PyPI. Si spegne con
+  «Aggiornamenti automatici» nel menu.
+
+Se i video smettono di aprirsi, YouTube ha cambiato qualcosa: usa «Aggiorna yt-dlp» nel menu
+in alto a destra. Scarica da PyPI la versione nuova.
+
+Canali, cronologia, Guarda dopo e impostazioni restano sul computer:
+  Linux    ~/.config/palvideo/dati.json
+  Flatpak  ~/.var/app/org.palvideo.PalVideo/config/palvideo/dati.json
+  Windows  %APPDATA%\PalVideo\dati.json

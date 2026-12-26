@@ -1,0 +1,24 @@
+# mpv ridotto a quello che serve per YouTube. Debian 12: gira anche su sistemi non recentissimi.
+FROM docker.io/library/debian:bookworm AS mpv
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates build-essential nasm ninja-build \
+  pkg-config python3-pip python3-jinja2 libass-dev libdav1d-dev libluajit-5.1-dev libssl-dev zlib1g-dev libva-dev libdrm-dev \
+  libpulse-dev libegl-dev libgl-dev libx11-dev libxext-dev libxrandr-dev libxpresent-dev libxss-dev libxfixes-dev \
+  libxcb-cursor0 patchelf >/dev/null && pip install -q --break-system-packages 'meson>=1.4'
+WORKDIR /src
+RUN git clone -q --depth 1 -b n8.0 https://github.com/FFmpeg/FFmpeg.git ffmpeg && cd ffmpeg && ./configure --prefix=/usr/local \
+  --enable-shared --disable-static --disable-programs --disable-doc --disable-debug --disable-encoders --disable-muxers \
+  --disable-avdevice --disable-indevs --disable-outdevs --enable-gpl --enable-version3 --enable-openssl --enable-libdav1d \
+  --enable-vaapi --enable-encoder=png --disable-vulkan --disable-vdpau --disable-xlib >/dev/null && make -j"$(nproc)" >/dev/null 2>&1 && make install >/dev/null
+RUN git clone -q --depth 1 -b v7.351.0 --recurse-submodules --shallow-submodules https://github.com/haasn/libplacebo.git && cd libplacebo \
+  && meson setup b --prefix=/usr/local --libdir=lib --buildtype=release -Dvulkan=disabled -Dopengl=enabled -Dshaderc=disabled -Dglslang=disabled -Dlcms=disabled -Ddemos=false >/dev/null \
+  && ninja -C b install >/dev/null && ldconfig
+RUN apt-get install -y -qq --no-install-recommends hwdata >/dev/null && git clone -q --depth 1 -b 0.2.0 https://gitlab.freedesktop.org/emersion/libdisplay-info.git \
+  && cd libdisplay-info && meson setup b --prefix=/usr/local --libdir=lib --buildtype=release >/dev/null && ninja -C b install >/dev/null && ldconfig
+RUN git clone -q --depth 1 -b v0.41.0 https://github.com/mpv-player/mpv.git && cd mpv \
+  && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig meson setup b --prefix=/usr/local --buildtype=release --auto-features=disabled -Dcplayer=true -Dlibmpv=false \
+  -Dlua=luajit -Dgl=enabled -Degl=enabled -Degl-x11=enabled -Dplain-gl=enabled -Dx11=enabled -Dvaapi=enabled -Dvaapi-x11=enabled -Ddrm=enabled -Dvaapi-drm=enabled -Dpulse=enabled -Dzlib=enabled \
+  && ninja -C b install >/dev/null && strip /usr/local/bin/mpv
+
+# Per creare .deb, .AppImage e .exe
+FROM docker.io/library/debian:trixie AS attrezzi
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends nsis dpkg-dev squashfs-tools gcc-mingw-w64-x86-64 7zip librsvg2-bin icoutils >/dev/null

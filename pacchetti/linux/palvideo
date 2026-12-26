@@ -1,0 +1,15 @@
+#!/bin/sh
+# Avvio di PalVideo dai pacchetti: tutto quello che serve è in questa cartella.
+qui="$(dirname "$(readlink -f "$0")")"
+export PYTHONPATH="$qui/librerie" PYTHONNOUSERSITE=1
+python="$qui/python/bin/python3"
+if [ -x "$python" ]; then
+  # AppImage: librerie video di riserva, solo se il sistema non le ha.
+  if ! { ldconfig -p 2>/dev/null || /sbin/ldconfig -p; } | grep -q 'libva\.so\.2'; then
+    export PALVIDEO_RISERVA="$qui/riserva"
+  fi
+  export SSL_CERT_FILE="${SSL_CERT_FILE:-$qui/librerie/certifi/cacert.pem}"
+else
+  python=/usr/bin/python3
+fi
+exec "$python" "$qui/palvideo.py" "$@"

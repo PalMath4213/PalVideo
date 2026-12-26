@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PalVideo
+Comment=Lightweight player for YouTube videos and Shorts
+Comment[it]=Video e Shorts di YouTube in una finestra leggera
+Exec=palvideo %u
+Icon=org.palvideo.PalVideo
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=youtube;video;shorts;player;
+StartupWMClass=org.palvideo.PalVideo
