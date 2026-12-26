@@ -17,7 +17,7 @@ import time
 import zipfile
 from importlib import metadata
 
-VERSIONE = "1.5.2"
+VERSIONE = "1.6.1"
 ID = "org.palvideo.PalVideo"
 PACCHETTO = 1       # aumenta quando un aggiornamento ha bisogno anche di librerie nuove
 PAGINA_VERSIONI = "https://github.com/PalMath4213/PalVideo/releases/latest"
@@ -63,8 +63,11 @@ def pulisci_tiktok():
     """Cancella l'accesso a TikTok e il motore web delle versioni che lo avevano."""
     try:
         for n in os.listdir(AGGIUNTE):
-            if n == "accesso-tiktok" or re.fullmatch(r"motore-[\d.]+(\.tmp)?", n):
-                shutil.rmtree(os.path.join(AGGIUNTE, n), ignore_errors=True)
+            c = os.path.join(AGGIUNTE, n)
+            # Il motore web di «Accedi con Google» va via dopo l'accesso; se è rimasto lì, dopo un giorno.
+            if n == "accesso-tiktok" or re.fullmatch(r"motore-[\d.]+(\.tmp)?", n) or (
+                    re.fullmatch(r"web-[\d.]+(\.tmp)?", n) and time.time() - os.path.getmtime(c) > 86400):
+                shutil.rmtree(c, ignore_errors=True)
     except OSError:
         pass
 
@@ -137,18 +140,22 @@ def prepara_ytdlp():
     return versione
 
 
+import PySide6
 from PySide6.QtCore import (QAbstractListModel, QByteArray, QEvent, QLibraryInfo, QLocale, QModelIndex, QPoint,
-                            QProcess, QRect, QRectF, QSize, QStringListModel, Qt, QTimer, QTranslator, QUrl)
-from PySide6.QtGui import (QActionGroup, QColor, QCursor, QDesktopServices, QFont, QFontDatabase, QFontInfo, QIcon,
+                            QProcess, QProcessEnvironment, QRect, QRectF, QSize, QStringListModel, Qt, QTimer,
+                            QTranslator, QUrl)
+from PySide6.QtGui import (QColor, QCursor, QDesktopServices, QFont, QFontDatabase, QFontInfo, QIcon,
                            QImage, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPixmapCache)
 from PySide6.QtNetwork import QLocalSocket, QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QCompleter, QDialog, QHBoxLayout, QLabel, QLineEdit,
-                               QListView, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QStackedWidget, QStyle,
-                               QStyledItemDelegate, QVBoxLayout, QWidget)
+                               QListView, QMenu, QMessageBox, QPlainTextEdit, QProgressDialog, QPushButton,
+                               QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 import accessi
+import motore
 import commenti
+from impostazioni import SCORTE, Impostazioni
 from lingue import T, imposta_lingua, lingua
 
 PAGINA = 30
@@ -179,6 +186,8 @@ SCHEDE = [("Home", "casa"), ("Shorts", "shorts"), ("Seguiti", "seguiti"), ("Guar
 def carica_dati():
     dati = {"canali": [], "qualita": "720", "volume": 80, "ultime": {}, "account": "", "lingua": "",
             "aggiorna": True, "controllo": 0,
+            "qualita_shorts": "", "fps30": False, "scheda": True, "velocita": "1", "scorta": "normale",
+            "riprendi": True, "sottotitoli": False, "ricorda": True,
             "colore": "Blu", "successivo": True, "dopo": [], "cronologia": []}
     try:
         with open(DATI, encoding="utf-8") as f:
@@ -192,6 +201,8 @@ def carica_dati():
         dati[elenco] = [v for v in dati[elenco] if not v.get("fonte")]
     if dati["qualita"] not in QUALITA:
         dati["qualita"] = "720"
+    if dati["qualita_shorts"] not in QUALITA:
+        dati["qualita_shorts"] = ""
     return dati
 
 
@@ -815,7 +826,7 @@ class Lettore(QWidget):
         self.proc = self.presa = None
         self.coda, self.tentativi = [], 0
 
-    def avvia(self, volume, colore):
+    def avvia(self, volume, colore, regole):
         if self.proc:
             return
         self.cartella = tempfile.mkdtemp(prefix="palvideo-", dir=os.environ.get("XDG_RUNTIME_DIR"))
@@ -827,10 +838,11 @@ class Lettore(QWidget):
         p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and self._morto(p))
         p.start("mpv", ["--no-config", "--idle=yes", "--force-window=yes", f"--wid={int(self.winId())}",
                         f"--input-ipc-server={canale}", f"--input-conf={os.path.join(QUI, 'tasti.conf')}",
-                        "--ytdl=no", "--audio-fallback-to-null=yes", "--vo=gpu", "--hwdec=auto-safe", "--keep-open=yes",
+                        "--ytdl=no", "--audio-fallback-to-null=yes", "--vo=gpu", "--keep-open=yes",
                         "--demuxer-max-bytes=48MiB", "--demuxer-max-back-bytes=16MiB",
                         "--osd-bar=no", "--osd-font-size=24", f"--osd-font={QFontInfo(QApplication.font()).family()}",
                         f"--sub-font={QFontInfo(QApplication.font()).family()}", "--volume-max=100", f"--volume={volume}",
+                        *(f"--{k}={v}" for k, v in regole.items()),
                         "--osc=no", f"--script={os.path.join(QUI, 'comandi.lua')}",
                         f"--script-opts=palvideo-colore={colore[5:7]}{colore[3:5]}{colore[1:3]}"
                         + ("" if lingua() == "it" else ",palvideo-virgola=no")])
@@ -852,7 +864,7 @@ class Lettore(QWidget):
         QTimer.singleShot(50, lambda: self._collega(presa, canale))
 
     def _collegato(self):
-        for i, nome in enumerate(("fullscreen", "volume", "vo-configured"), 1):
+        for i, nome in enumerate(("fullscreen", "volume", "vo-configured", "pause"), 1):
             self._scrivi(["observe_property", i, nome])
         coda, self.coda = self.coda, []
         for c in coda:
@@ -877,6 +889,8 @@ class Lettore(QWidget):
                 self.evento(m["name"], m.get("data"))
             elif m.get("event") == "client-message" and m.get("args"):
                 self.evento("messaggio", m["args"])
+            elif m.get("event") == "file-loaded":
+                self.evento("aperto", None)
             elif m.get("event") == "end-file" and m.get("reason") == "error":
                 self.evento("errore", T("Il video non si apre: ") + str(m.get("file_error", "")))
 
@@ -915,6 +929,9 @@ class Finestra(QWidget):
         self.scala = k = max(1, min(1.6, schermo.height() / 1040))
         self.resize(min(schermo.width(), int(1280 * k)), min(schermo.height(), int(800 * k)))
         self.dati = carica_dati()
+        self.voce = None
+        self.in_pausa = self.sospeso = False
+        self.accesso = None
         imposta_lingua(self.dati["lingua"] or QLocale.system().name())
         self.carattere = scegli_carattere(QApplication.instance())
         self.traduci_qt()
@@ -926,6 +943,7 @@ class Finestra(QWidget):
         self.riga = -1
         self.voce = None
         self.riprove = 0
+        self.in_uso = {}
         self.ultimo_salto = 0
         self.era_massima = False
         self.scheda_attuale = 0
@@ -966,7 +984,7 @@ class Finestra(QWidget):
         for q in QUALITA:
             self.scelta.addItem(q + "p", q)
         self.scelta.setCurrentIndex(QUALITA.index(self.dati["qualita"]))
-        self.scelta.currentIndexChanged.connect(self.cambia_qualita)
+        self.scelta.currentIndexChanged.connect(self.qualita_in_alto)
         b.addWidget(self.scelta)
         self.novita = None
         self.tasto_novita = QPushButton(objectName="forte", visible=False)
@@ -978,7 +996,7 @@ class Finestra(QWidget):
         self.tasto_menu = QPushButton(toolTip=T("Impostazioni"), objectName="tondo")
         self.tasto_menu.setIcon(icona("menu", "#ececef"))
         self.tasto_menu.setIconSize(QSize(int(20 * k), int(20 * k)))
-        self.tasto_menu.clicked.connect(self.apri_menu)
+        self.tasto_menu.clicked.connect(self.apri_impostazioni)
         b.addWidget(self.tasto_menu)
 
         # A sinistra: le sezioni.
@@ -1261,49 +1279,14 @@ class Finestra(QWidget):
     def colora_scheda(self, n, attiva):
         self.gruppo.button(n).setIcon(icona(SCHEDE[n][1], self.colore().name() if attiva else "#c8c8ce"))
 
-    def crea_menu(self):
-        m = QMenu(self)
-        colori = m.addMenu(T("Colore"))
-        insieme = QActionGroup(m)
-        for nome, valore in COLORI.items():
-            pix = QPixmap(16, 16)
-            pix.fill(QColor(valore))
-            a = colori.addAction(QIcon(pix), T(nome) + ("  ✓" if nome == self.dati["colore"] else ""))
-            insieme.addAction(a)
-            a.triggered.connect(lambda _=False, n=nome: self.imposta("colore", n))
-        lingue = m.addMenu("Lingua / Language")
-        for codice, nome in (("", T("Come il sistema")), ("it", "Italiano"), ("en", "English")):
-            lingue.addAction(nome + ("  ✓" if codice == self.dati["lingua"] else "")).triggered.connect(
-                lambda _=False, x=codice: QTimer.singleShot(0, lambda: self.cambia_lingua(x)))
-        a = m.addAction(T("Passa da solo al video successivo"))
-        a.setCheckable(True)
-        a.setChecked(self.dati["successivo"])
-        a.toggled.connect(lambda si: self.imposta("successivo", si))
-        m.addSeparator()
-        a = m.addAction(T("Aggiorna yt-dlp da solo") if DA_LAUNCHER else T("Aggiornamenti automatici"))
-        a.setCheckable(True)
-        a.setChecked(self.dati["aggiorna"])
-        a.toggled.connect(lambda si: self.imposta("aggiorna", si))
-        if DA_LAUNCHER:
-            m.addAction(T("PalVideo {} si aggiorna da PalLauncher").format(VERSIONE)).setEnabled(False)
-        else:
-            m.addAction(T("Cerca aggiornamenti ({})").format(VERSIONE)).triggered.connect(
-                lambda: self.cerca_aggiornamenti())
-        m.addAction(T("Aggiorna yt-dlp ({})").format(self.ytdlp)).triggered.connect(lambda: self.aggiorna_ytdlp())
-        m.addSeparator()
-        m.addAction(T("Cancella la cronologia…")).triggered.connect(self.cancella_cronologia)
-        return m
-
-    def apri_menu(self):
-        m = self.crea_menu()
-        m.exec(self.tasto_menu.mapToGlobal(QPoint(self.tasto_menu.width() - m.sizeHint().width(),
-                                                  self.tasto_menu.height() + 4)))
-        m.deleteLater()
+    def apri_impostazioni(self):
+        d = Impostazioni(self, QUALITA, COLORI, VERSIONE, DA_LAUNCHER)
+        d.exec()
+        d.deleteLater()
 
     def imposta(self, chiave, valore):
         self.dati[chiave] = valore
         salva_dati(self.dati)
-        self.applica_colore()
 
     def cambia_lingua(self, codice):
         """Rifà la finestra nella lingua scelta."""
@@ -1469,6 +1452,8 @@ class Finestra(QWidget):
         nuovo = {k: voce.get(k, "") for k in ("id", "titolo", "canale", "url_canale", "info", "durata", "shorts")}
         nuovo.update(pos=vecchio.get("pos", 0), dur=vecchio.get("dur", 0))
         self.visti[voce["id"]] = nuovo
+        if not self.dati["ricorda"]:
+            return
         self.dati["cronologia"] = ([nuovo] + [v for v in self.dati["cronologia"] if v["id"] != voce["id"]])[:300]
         self.visti = {v["id"]: v for v in self.dati["cronologia"]}
         salva_dati(self.dati)
@@ -1541,27 +1526,49 @@ class Finestra(QWidget):
             e = QLabel(testo, wordWrap=True, objectName=nome)
             e.setMinimumWidth(int(430 * self.scala))
             l.addWidget(e)
+            return e
+
+        def distendi():
+            """Ogni scritta alta quanto serve: da sola la finestra ne taglierebbe la fine."""
+            for e in d.findChildren(QLabel):
+                e.ensurePolished()
+                e.setMinimumHeight(0)
+                e.setMinimumHeight(e.heightForWidth(e.minimumWidth()))
+            d.adjustSize()
         scelta = None
         if collegato:
             scritta(T("Vuoi scollegare l'account?"), "domanda")
-            scritta(T("I consigliati spariscono da PalVideo. In {} non cambia niente.").format(
-                accessi.nome_di(collegato)))
+            scritta(T("I consigliati spariscono da PalVideo e l'accesso viene cancellato da questo PC.")
+                    if collegato == "google" else
+                    T("I consigliati spariscono da PalVideo. In {} non cambia niente.").format(
+                        accessi.nome_di(collegato)))
         else:
             trovati, bloccati = accessi.trova()
             scritta(T("Vuoi vedere i tuoi consigliati?"), "domanda")
-            if trovati:
-                scritta(T("PalVideo userà l'accesso a YouTube che hai già nel browser, leggendone i cookie ogni volta "
-                          "che carica consigliati, iscrizioni e Shorts. Non li salva e li manda solo a YouTube; la "
-                          "password non la vede.\n\nScegli il browser in cui hai fatto l'accesso a youtube.com:"))
-                scelta = QComboBox()
-                for account, nome in trovati:
-                    scelta.addItem(nome, account)
-                l.addWidget(scelta)
-            else:
-                scritta(T("Non trovo nessun browser da cui prendere l'accesso. Fai l'accesso a youtube.com in Firefox, "
-                          "Brave, Chrome o un altro Chromium e riprova."))
+            google = (T("Accedi con Google"), "google")
+            scelte = [(nome, account) for account, nome in trovati]
+            # Con Firefox basta il suo accesso; per gli altri la strada sicura è entrare con Google.
+            scelte = [*scelte, google] if any(a == "firefox" for a, _ in trovati) else [google, *scelte]
+            scelta = QComboBox()
+            for nome, account in scelte:
+                scelta.addItem(nome, account)
+            spiega = scritta("")
+            l.addWidget(scelta)
+
+            def cambia(*_):
+                if scelta.currentData() == "google":
+                    spiega.setText(T("Si apre la pagina di Google: la password la vede solo Google. PalVideo tiene su "
+                                     "questo PC l'accesso a YouTube e lo manda solo a YouTube.\n\nPer mostrare la pagina "
+                                     "scarica un motore web, circa 100 MB, e lo cancella appena hai finito."))
+                else:
+                    spiega.setText(T("PalVideo userà l'accesso a YouTube che hai già nel browser, leggendone i cookie "
+                                     "ogni volta che carica consigliati, iscrizioni e Shorts. Non li salva e li manda "
+                                     "solo a YouTube; la password non la vede."))
+                distendi()
+            scelta.currentIndexChanged.connect(cambia)
+            cambia()
             if bloccati:
-                scritta(T("{}: su Windows protegge i cookie e nessun altro programma li può leggere. Usa Firefox.")
+                scritta(T("{}: su Windows protegge i cookie e nessun altro programma li può leggere. Accedi con Google.")
                         .format(", ".join(dict.fromkeys(bloccati))))
         riga = QHBoxLayout()
         riga.addStretch(1)
@@ -1573,21 +1580,115 @@ class Finestra(QWidget):
             si.clicked.connect(d.accept)
             riga.addWidget(si)
         l.addLayout(riga)
+        distendi()
         fatto = d.exec() == QDialog.DialogCode.Accepted
         account = scelta.currentData() if scelta else ""
         d.deleteLater()
-        if fatto:
-            self.dati["account"] = account
-            self.elenchi.clear()
-            self.shorts_pronti = False
-            salva_dati(self.dati)
-            self.aggiorna_account()
-            if self.voce:
-                self.commenti.ferma()
-                self.aggiorna_accanto()
+        if fatto and account == "google":
+            self.accedi_google()
+        elif fatto:
+            self.usa_account(account)
+
+    def usa_account(self, account):
+        if self.dati["account"] == "google" and account != "google" and os.path.exists(accessi.file_google()):
+            os.remove(accessi.file_google())
+        self.dati["account"] = account
+        self.elenchi.clear()
+        self.shorts_pronti = False
+        salva_dati(self.dati)
+        self.aggiorna_account()
+        if self.voce:
+            self.commenti.ferma()
+            self.aggiorna_accanto()
+            return
+        self.campo.clear()
+        self.cambia_scheda(self.gruppo.checkedId())
+
+    def accedi_google(self):
+        """Scarica il motore web, apre la pagina di Google (accesso.py) e, finito l'accesso, cancella il motore."""
+        if self.accesso:
+            return
+        dove = motore.cartella(AGGIUNTE)
+        if os.path.isdir(dove):
+            self.pagina_google(dove)
+            return
+        avanza = QProgressDialog(T("Scarico il motore web…"), T("Annulla"), 0, 0, self)
+        avanza.setWindowTitle(T("Accedi con Google"))
+        avanza.setMinimumWidth(int(380 * self.scala))
+        avanza.setMinimumDuration(0)
+        avanza.setAutoClose(False)
+        avanza.setAutoReset(False)
+        self.accesso = p = QProcess(self)
+        fermato = []
+
+        def righe():
+            while p.canReadLine():
+                n, totale = map(int, bytes(p.readLine()).split())
+                avanza.setMaximum(max(1, totale >> 10))
+                avanza.setValue(n >> 10)
+                avanza.setLabelText(T("Scarico il motore web… {} MB di {}").format(n >> 20, totale >> 20))
+
+        def finito(*_):
+            if self.accesso is not p:
                 return
-            self.campo.clear()
-            self.cambia_scheda(self.gruppo.checkedId())
+            self.accesso = None
+            avanza.close()
+            avanza.deleteLater()
+            p.deleteLater()
+            if os.path.isdir(dove):
+                self.pagina_google(dove)
+            else:
+                shutil.rmtree(dove + ".tmp", ignore_errors=True)
+                if not fermato:
+                    self.avviso_google(T("Non sono riuscito a scaricare il motore web. Controlla la connessione e "
+                                         "riprova."))
+
+        def ferma():
+            fermato.append(1)
+            p.kill()
+        p.readyReadStandardOutput.connect(righe)
+        p.finished.connect(finito)
+        p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and finito())
+        avanza.canceled.connect(ferma)
+        avanza.show()
+        librerie = os.path.dirname(os.path.dirname(PySide6.__file__))
+        p.start(sys.executable, [os.path.join(QUI, "motore.py"), dove, librerie])
+
+    def pagina_google(self, dove):
+        self.accesso = p = QProcess(self)
+        a = QProcessEnvironment.systemEnvironment()
+        a.insert("PYTHONPATH", dove)
+        a.insert("PYTHONNOUSERSITE", "1")
+        p.setProcessEnvironment(a)
+        p.setStandardErrorFile(QProcess.nullDevice())
+
+        def finito(*_):
+            if self.accesso is not p:
+                return
+            self.accesso = None
+            bene = b"fatto" in bytes(p.readAllStandardOutput())
+            rotto = p.error() == QProcess.ProcessError.FailedToStart or p.exitCode()
+            p.deleteLater()
+            if bene:
+                shutil.rmtree(dove, ignore_errors=True)
+                self.usa_account("google")
+            elif rotto:
+                shutil.rmtree(dove, ignore_errors=True)
+                self.avviso_google(T("La pagina di Google non si è aperta. Riprova; se hai installato il .deb, "
+                                     "installa quello nuovo da GitHub."))
+        p.finished.connect(finito)
+        p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and finito())
+        p.start(sys.executable, [os.path.join(QUI, "accesso.py"), accessi.file_google(), lingua()])
+
+    def avviso_google(self, testo):
+        QMessageBox.information(self, T("Accedi con Google"), testo)
+
+    def chiudi_accesso(self):
+        p, self.accesso = self.accesso, None
+        if p:
+            p.kill()
+            p.waitForFinished(1000)
+            shutil.rmtree(motore.cartella(AGGIUNTE) + ".tmp", ignore_errors=True)
 
     def cerca(self):
         testo = self.campo.text().strip()
@@ -1641,11 +1742,17 @@ class Finestra(QWidget):
                 self.griglia.modello.svuota()
             if self.fonte.account:
                 self.scrivi_stato(
-                    T("Non riesco a leggere il tuo account. Apri youtube.com in {}, controlla di aver fatto l'accesso "
-                      "e riprova.").format(accessi.nome_di(self.fonte.account))
+                    self.accesso_perso(self.fonte.account)
                     + ("" if "no-access" in errore else "\n" + errore.replace("ERROR: ", "")[:160]))
             else:
                 self.scrivi_stato(T("Non riesco a caricare.") + " " + errore if errore else T("Nessun risultato."))
+
+    @staticmethod
+    def accesso_perso(account):
+        if account == "google":
+            return T("L'accesso con Google è scaduto. Scollega l'account e accedi di nuovo.")
+        return T("Non riesco a leggere il tuo account. Apri youtube.com in {}, controlla di aver fatto l'accesso e "
+                 "riprova.").format(accessi.nome_di(account))
 
     def prepara_shorts(self):
         """Con l'account il primo caricamento degli Shorts è lento: lo fa in anticipo, una volta."""
@@ -1691,6 +1798,7 @@ class Finestra(QWidget):
     def apri(self, voce):
         self.voce = voce
         self.riprove = 0
+        self.ricomincia = False
         self.info = {}
         self.finito = False
         self.lato.hide()
@@ -1701,7 +1809,8 @@ class Finestra(QWidget):
             self.prossimi.scrollTo(self.griglia.modello.index(self.riga), QListView.ScrollHint.PositionAtTop)
         self.setFocus()
         self.aggiorna_sotto()
-        self.lettore.avvia(self.dati["volume"], self.colore().name())
+        self.lettore.avvia(self.dati["volume"], self.colore().name(), self.regole())
+        self.in_uso = self.regole()
         self.lettore.comando("stop")
         self.lettore.comando("script-message", "carica", "si")
         self.risolvi(voce, True)
@@ -1722,7 +1831,7 @@ class Finestra(QWidget):
 
         def fatto(righe, errore):
             self.risolvo.pop(ident, None)
-            parti = (self.scegli_hls(righe[0]) or self.scegli_diretti(righe[0])) if righe else []
+            parti = (self.scegli_hls(righe[0], self.limite(voce)) or self.scegli_diretti(righe[0])) if righe else []
             if parti:
                 self.risolvo[ident] = Controllo(self.rete, parti, lambda buono: controllato(buono, righe))
             elif errore and not rifiuto and lingua() != "en":
@@ -1735,7 +1844,7 @@ class Finestra(QWidget):
             self.risolvo.pop(ident, None)
             if buono or prove >= 2:
                 pronto(righe, "")
-            elif self.scegli_hls(righe[0]):
+            elif self.scegli_hls(righe[0], self.limite(voce)):
                 pronto(righe, "", True)
             else:
                 self.risolvi(voce, False, prove + 1, rifiuto)
@@ -1747,7 +1856,7 @@ class Finestra(QWidget):
                 voce.update(titolo=rifiuto and voce["titolo"] or r.get("title") or "",
                             canale=r.get("channel") or voce["canale"],
                             url_canale=r.get("channel_url") or voce["url_canale"])
-                scelte = [x for x in (self.scegli_hls(r), self.scegli_diretti(r)) if x]
+                scelte = [x for x in (self.scegli_hls(r, self.limite(voce)), self.scegli_diretti(r)) if x]
                 if scambia:
                     scelte.reverse()
                 if not voce.get("durata") and not voce["shorts"]:
@@ -1770,7 +1879,7 @@ class Finestra(QWidget):
                 self.errore(errore.replace("ERROR: ", "") or T("Il video non si apre."))
         # A parità di qualità preferisce H.264, il più leggero da decodificare.
         self.risolvo[ident] = YtDlp(self, ["-J", "--no-playlist", "-f", "bv*+ba/b", "-S",
-                                           f"res:{self.dati['qualita']},vcodec:h264",
+                                           f"res:{self.limite(voce)}," + "fps:30," * self.dati["fps30"] + "vcodec:h264",
                                            *(["--extractor-args", "youtube:lang=en"] if rifiuto else []),
                                            "--", f"https://www.youtube.com/watch?v={ident}"], fatto)
 
@@ -1778,15 +1887,20 @@ class Finestra(QWidget):
     def scegli_diretti(r):
         return [f["url"] for f in r.get("requested_formats") or [r] if f.get("url")]
 
-    def scegli_hls(self, r):
+    def limite(self, voce):
+        return voce["shorts"] and self.dati["qualita_shorts"] or self.dati["qualita"]
+
+    def scegli_hls(self, r, limite):
         """Video e audio in HLS: YouTube rallenta molto i file diretti quando si parte da metà."""
         hls = [f for f in r.get("formats") or [] if f.get("protocol") == "m3u8_native" and f.get("url")]
         video = [f for f in hls if f.get("height") and f.get("acodec") == "none"
-                 and min(f["height"], f.get("width") or f["height"]) <= int(self.dati["qualita"])]
+                 and min(f["height"], f.get("width") or f["height"]) <= int(limite)]
         audio = [f for f in hls if f.get("vcodec") == "none"]
         if not video or not audio:
             return []
-        return [max(video, key=lambda f: (f["height"], (f.get("vcodec") or "").startswith("avc1")))["url"],
+        lento = self.dati["fps30"]
+        return [max(video, key=lambda f: (f["height"], not lento or (f.get("fps") or 0) <= 31,
+                                          (f.get("vcodec") or "").startswith("avc1")))["url"],
                 max(audio, key=lambda f: (f.get("language_preference") or -1, f["format_id"][:3]))["url"]]
 
     @staticmethod
@@ -1817,10 +1931,12 @@ class Finestra(QWidget):
         self.lettore.comando("script-message", "capitoli", json.dumps(info["capitoli"]))
         self.lettore.comando("set_property", "loop-file", "inf" if voce["shorts"] else "no")
         self.lettore.comando("set_property", "force-media-title", voce["titolo"])
-        self.lettore.comando("set_property", "pause", False)
+        self.sospeso = self.isMinimized()       # ridotto a icona non parte: aspetta che si riapra la finestra
+        self.lettore.comando("set_property", "pause", self.sospeso)
         self.lettore.comando("show-text", "", 1)
         visto = self.visti[voce["id"]]
-        inizio = visto["pos"] if not voce["shorts"] and 15 < visto["pos"] < visto["dur"] - 20 else 0
+        riprende = (self.dati["riprendi"] or self.ricomincia) and not voce["shorts"]
+        inizio = visto["pos"] if riprende and 15 < visto["pos"] < visto["dur"] - 20 else 0
         self.lettore.comando("loadfile", url, "replace", -1, {"start": str(inizio)})
         if voce["shorts"] and self.riga >= 0:
             voci = self.griglia.modello.voci
@@ -1838,7 +1954,19 @@ class Finestra(QWidget):
     def errore(self, testo):
         self.lettore.comando("script-message", "carica", "no")
         self.lettore.comando("show-text", testo + "\n" + T("Se succede con tutti i video, aggiorna yt-dlp "
-                                                           "dal menu in alto a destra."), 20000)
+                                                           "dalle impostazioni in alto a destra."), 20000)
+
+    def changeEvent(self, e):
+        """Ridotto a icona il video si ferma, e riprende quando si riapre la finestra."""
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.WindowStateChange and self.voce:
+            if self.isMinimized():
+                if not self.in_pausa:
+                    self.sospeso = True
+                    self.lettore.comando("set_property", "pause", True)
+            elif self.sospeso:
+                self.sospeso = False
+                self.lettore.comando("set_property", "pause", False)
 
     def torna(self):
         if self.isFullScreen():
@@ -1858,6 +1986,8 @@ class Finestra(QWidget):
     def da_mpv(self, nome, valore):
         if nome == "fullscreen":
             self.schermo_intero(bool(valore))
+        elif nome == "pause":
+            self.in_pausa = bool(valore)
         elif nome == "volume" and valore is not None:
             self.dati["volume"] = round(valore)
         elif nome == "messaggio":
@@ -1878,6 +2008,9 @@ class Finestra(QWidget):
                     self.risolvi(self.voce, True)
                     return
             self.errore(valore)
+        elif nome == "aperto":
+            if self.voce and self.dati["sottotitoli"] and self.info.get("sottotitoli"):
+                self.sottotitoli()
         elif nome == "chiuso":
             self.torna()
             if not shutil.which("mpv"):
@@ -1944,8 +2077,7 @@ class Finestra(QWidget):
             if not righe:
                 codice, _, resto = errore.partition(":")
                 errore = {
-                    "no-access": T("Non riesco a leggere il tuo account. Apri youtube.com in {}, controlla di aver fatto "
-                                   "l'accesso e riprova.").format(accessi.nome_di(account)),
+                    "no-access": self.accesso_perso(account),
                     "chiusi": T("Qui non si può commentare."),
                     "rifiutato": T("YouTube non l'ha pubblicato: ") + resto.strip(),
                     "incerto": T("Non so se è stato pubblicato: controlla prima di riprovare.")
@@ -2048,15 +2180,43 @@ class Finestra(QWidget):
         self.intestazione.show()
         self.mostra("liste", [v["url_canale"] + ("/shorts" if v["shorts"] else "/videos")], v["shorts"])
 
+    def qualita_in_alto(self):
+        self.imposta("qualita", self.scelta.currentData())
+        self.cambia_qualita()
+
     def cambia_qualita(self):
-        self.dati["qualita"] = self.scelta.currentData()
+        """Dopo un cambio di qualità gli indirizzi già trovati non valgono più; il video aperto riparte da dov'era."""
+        self.scelta.blockSignals(True)
+        self.scelta.setCurrentIndex(QUALITA.index(self.dati["qualita"]))
+        self.scelta.blockSignals(False)
         self.risolti.clear()
-        salva_dati(self.dati)
+        for ident in list(self.risolvo):
+            self.risolvo.pop(ident).annulla()
         if self.voce:
             self.apri(self.voce)
+            self.ricomincia = True
+
+    def regole(self):
+        """Le opzioni di mpv che dipendono dalle impostazioni."""
+        scorta = SCORTE.get(self.dati["scorta"], SCORTE["normale"])
+        r = {"hwdec": "auto-safe" if self.dati["scheda"] else "no", "speed": self.dati["velocita"],
+             "audio-buffer": str(max(1, scorta / 1000))}
+        if sys.platform.startswith("linux"):
+            r["pulse-buffer"] = str(scorta)
+        return r
+
+    def regola_lettore(self):
+        """Le applica anche al video aperto."""
+        prima, self.in_uso = self.in_uso, self.regole()
+        cambiate = {k: v for k, v in self.in_uso.items() if prima.get(k) != v}
+        for k, v in cambiate.items():
+            self.lettore.comando("set_property", k, v)
+        if any("buffer" in k for k in cambiate):
+            self.lettore.comando("ao-reload")
 
     def closeEvent(self, e):
         self.fonte.ferma()
+        self.chiudi_accesso()
         self.torna()
         self.salva_tutto()
         super().closeEvent(e)
@@ -2078,6 +2238,10 @@ QWidget { background:#141417; color:#ececef; font-family:"@CARATTERE@"@EMOJI@; f
 #intestazione { font-size:22px; font-weight:700; padding:14px 8px 8px 8px; }
 #domanda { font-size:18px; font-weight:700; }
 #stato { color:#a0a0a8; padding:28px; }
+#nota { color:#a0a0a8; font-size:12px; }
+QCheckBox { spacing:10px; padding:3px 0; }
+QCheckBox::indicator { width:18px; height:18px; border:1px solid #55555e; border-radius:5px; background:#26262b; }
+QCheckBox::indicator:checked { background:@COLORE@; border-color:@COLORE@; image:url("@QUI@/spunta.svg"); }
 QPushButton { background:#2d2d33; border:none; border-radius:9px; padding:8px 14px; }
 QPushButton:hover { background:#3a3a42; }
 QPushButton#tondo { padding:7px 9px; }

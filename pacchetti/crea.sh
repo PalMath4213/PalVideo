@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Crea i pacchetti in pacchetti/pronti.
 #   ./pacchetti/crea.sh                    tutti
-#   ./pacchetti/crea.sh flatpak deb        solo alcuni (flatpak deb appimage exe aggiornamento)
+#   ./pacchetti/crea.sh flatpak deb        solo alcuni (flatpak deb appimage exe aggiornamento apk)
 #   ./pacchetti/crea.sh flatpak-launcher appimage-launcher exe-launcher   quelli che installa PalLauncher
 # Servono: python3 con pip, curl, podman, flatpak con org.freedesktop.Platform 25.08.
 set -euo pipefail
@@ -27,7 +27,7 @@ cache="${XDG_CACHE_HOME:-$HOME/.cache}/palvideo-pacchetti"
 work="$(mktemp -d -p "$HOME/.cache")"      # non in /tmp, che sta in RAM
 trap 'rm -rf -- "${work:?}"' EXIT
 mkdir -p "$pronti" "$cache"
-[ $# -gt 0 ] || set -- flatpak deb appimage exe aggiornamento flatpak-launcher appimage-launcher exe-launcher
+[ $# -gt 0 ] || set -- flatpak deb appimage exe aggiornamento apk flatpak-launcher appimage-launcher exe-launcher
 
 nel() {  # mpv|attrezzi, comando nel contenitore
   local immagine=localhost/palvideo-$1
@@ -53,7 +53,7 @@ librerie() {  # destinazione, piattaforma, versione di PySide6 e di Python: PySi
   python3 "$qui/sfoltisci.py" "$1"
 }
 
-FILE=(palvideo.py account.py accessi.py lingue.py commenti.py leggi_yt.py comandi.lua tasti.conf icona.svg freccia.svg LEGGIMI.txt README.txt)
+FILE=(palvideo.py account.py accessi.py accesso.py motore.py lingue.py commenti.py leggi_yt.py impostazioni.py comandi.lua tasti.conf icona.svg freccia.svg spunta.svg LEGGIMI.txt README.txt)
 programma() { (cd "$radice" && cp "${FILE[@]}" "$qui/LICENZE.txt" "$1/"); }
 
 crea_aggiornamento() {  # solo il codice: lo scarica l'aggiornatore dell'app
@@ -71,6 +71,11 @@ segna() {  # cartella del programma, "-launcher" o niente: con il file «launche
 crea_flatpak-launcher() { crea_flatpak -launcher; }
 crea_appimage-launcher() { crea_appimage -launcher; }
 crea_exe-launcher() { crea_exe -launcher; }
+
+crea_apk() {  # Android 8 o più recente, telefoni e tablet
+  "$radice/android/compila.sh" assembleRelease
+  cp "$cache/android/outputs/apk/release/PalVideo-release.apk" "$pronti/PalVideo-$VERSIONE.apk"
+}
 
 base_linux() {  # uguale per flatpak, deb e AppImage
   [ ! -d "$work/linux" ] || return 0
@@ -130,7 +135,7 @@ Version: $VERSIONE
 Architecture: amd64
 Maintainer: PalVideo <palvideo@localhost>
 Installed-Size: $(du -sk "$d/opt" | cut -f1)
-Depends: python3 (>= 3.10), libc6 (>= 2.34), libva2, libva-drm2, libva-x11-2, libpulse0, libegl1, libgl1, libx11-6, libx11-xcb1, libxext6, libdrm2, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-util1, libxcb-xfixes0, libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0, libfontconfig1, libfreetype6, libdbus-1-3, libglib2.0-0 | libglib2.0-0t64, libgssapi-krb5-2, ca-certificates
+Depends: python3 (>= 3.10), libc6 (>= 2.34), libva2, libva-drm2, libva-x11-2, libpulse0, libegl1, libgl1, libx11-6, libx11-xcb1, libxext6, libdrm2, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-util1, libxcb-xfixes0, libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0, libfontconfig1, libfreetype6, libdbus-1-3, libglib2.0-0 | libglib2.0-0t64, libgssapi-krb5-2, libnss3, libnspr4, libasound2 | libasound2t64, libxcomposite1, libxdamage1, libxtst6, ca-certificates
 Section: video
 Priority: optional
 Description: Lightweight player for YouTube videos and Shorts

@@ -6,7 +6,12 @@ Qt e PySide6         LGPL versione 3               https://doc.qt.io/qtforpython
 yt-dlp               Unlicense                     https://github.com/yt-dlp/yt-dlp
 Python               PSF License                   https://python.org
 certifi              MPL 2.0                       https://github.com/certifi/python-certifi
+NewPipeExtractor     GPL versione 3 (solo Android)  https://github.com/TeamNewPipe/NewPipeExtractor
+Media3, AndroidX     Apache 2.0 (solo Android)     https://github.com/androidx/media
+jsoup, Rhino         MIT / MPL 2.0 (solo Android)  https://jsoup.org  https://github.com/mozilla/rhino
+nanojson, Protobuf   MIT, Apache 2.0 / BSD (solo Android)  https://github.com/mmastrac/nanojson  https://protobuf.dev
 dav1d, LuaJIT, OpenSSL, HarfBuzz, FreeType, Fontconfig, FriBidi: licenze BSD, MIT, Apache 2.0, FTL, LGPL
 
-I sorgenti usati, con le versioni precise, sono indicati in pacchetti/Containerfile e pacchetti/crea.sh.
+I sorgenti usati, con le versioni precise, sono indicati in pacchetti/Containerfile, pacchetti/crea.sh e
+android/build.gradle.
 PalVideo non è collegato a YouTube o Google.

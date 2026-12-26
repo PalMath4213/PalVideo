@@ -6,6 +6,7 @@ Uso: account.py BROWSER home | seguiti [CANALE…] | shorts [SEGUITO]     BROWSE
 I cookie li legge yt-dlp e vanno solo a YouTube; qui non si stampano né si salvano.
 """
 import base64
+import io
 import itertools
 import json
 import os
@@ -13,6 +14,7 @@ import sys
 from importlib.util import find_spec
 
 from yt_dlp import YoutubeDL, cookies
+from yt_dlp.utils import YoutubeDLError
 
 import accessi
 import leggi_yt
@@ -159,6 +161,16 @@ def shorts(y, seguito):
 
 def apri(opzioni, browser, profilo):
     """YoutubeDL con l'accesso del browser. I Chromium su Linux possono avere la chiave in posti diversi: si provano."""
+    if browser == "google":
+        try:
+            with open(profilo, encoding="latin-1") as f:
+                opzioni["cookiefile"] = io.StringIO(f.read())
+            y = YoutubeDL(opzioni)
+            if y.get_info_extractor("YoutubeTab").is_authenticated:
+                return y
+        except (OSError, YoutubeDLError):
+            pass
+        sys.exit("no-access")
     if browser not in cookies.SUPPORTED_BROWSERS:
         return YoutubeDL(opzioni)
     opzioni["cookiesfrombrowser"] = (browser, profilo or None, None, None)
@@ -181,6 +193,20 @@ def apri(opzioni, browser, profilo):
             sys.exit("no-access")
 
 
+def conserva(dove, cookie):
+    """YouTube ogni tanto rinnova i cookie: tiene quelli nuovi, se nel frattempo l'account non è stato scollegato."""
+    if "LOGIN_INFO" not in cookie or not os.path.exists(dove):
+        return
+    provvisorio = f"{dove}.{os.getpid()}.tmp"
+    try:
+        with open(os.open(provvisorio, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="latin-1") as f:
+            f.write(cookie)
+        os.replace(provvisorio, dove)
+    except (OSError, UnicodeError):
+        if os.path.exists(provvisorio):
+            os.remove(provvisorio)
+
+
 def main():
     browser, _, profilo = sys.argv[1].partition(":")
     modo, resto = sys.argv[2], sys.argv[3:]
@@ -195,6 +221,9 @@ def main():
             pagina = {"home": ["https://www.youtube.com/feed/recommended"],
                       "seguiti": ["https://www.youtube.com/feed/subscriptions"]}[modo]
             video(y, pagina + resto)
+    if browser == "google":
+        # Uscendo dal «with» yt-dlp ci ha riscritto i cookie, ma dopo tanti zeri quanti erano i caratteri di prima.
+        conserva(profilo, opzioni["cookiefile"].getvalue().lstrip("\0"))
 
 
 if __name__ == "__main__":

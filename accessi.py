@@ -105,8 +105,17 @@ def nome_di(account):
     return next((n for a, n in trova()[0] if a == account), account.partition(":")[0].capitalize())
 
 
+def file_google():
+    """I cookie di chi è entrato con «Accedi con Google» (accesso.py)."""
+    base = os.environ.get("APPDATA") if WINDOWS else os.environ.get("XDG_DATA_HOME")
+    return os.path.join(base or os.path.join(CASA, ".local/share"), "PalVideo" if WINDOWS else "palvideo",
+                        "accesso-google.txt")
+
+
 def percorso(account):
     """In Flatpak ~/.config è un'altra: il profilo di Firefox va indicato per esteso."""
+    if account == "google":
+        return "google:" + file_google()
     if account != "firefox" or not os.environ.get("FLATPAK_ID"):
         return account
     trovati = profili_firefox()

@@ -32,15 +32,18 @@ Consigliati
   Ripremere la scheda aperta torna ai consigliati dopo una ricerca.
   I video si riproducono senza account, quindi non entrano nella cronologia di YouTube.
   Con un Chromium su Linux il portafogli di KDE può chiederti il permesso: serve la chiave dei cookie.
-  Su Windows i Chromium recenti non lasciano leggere i cookie ad altri programmi: usa Firefox.
+  Su Windows i Chromium recenti non lasciano leggere i cookie ad altri programmi: usa «Accedi con Google».
+  «Accedi con Google» serve a chi non ha Firefox: apre la pagina di Google (la password la vede solo Google) e tiene
+  su questo PC l'accesso a YouTube, finché non premi Scollega. Scarica un motore web di circa 100 MB e poi lo cancella.
+  Se riduci PalVideo a icona il video si ferma, e riprende quando riapri la finestra.
 
-Lingua: italiano o inglese, dal menu in alto a destra (all'inizio segue il sistema).
+Lingua: italiano o inglese, dalle impostazioni in alto a destra (all'inizio segue il sistema).
 
 Aggiornamenti: una volta al giorno PalVideo guarda su GitHub se c'è una versione nuova e la propone con
   un pulsante in alto; yt-dlp, che serve ad aprire i video, si aggiorna da solo da PyPI. Si spegne con
-  «Aggiornamenti automatici» nel menu. Se l'hai installato da PalLauncher, PalVideo lo aggiorna lui.
+  «Aggiornamenti automatici» nelle impostazioni. Se l'hai installato da PalLauncher, PalVideo lo aggiorna lui.
 
-Se i video smettono di aprirsi, YouTube ha cambiato qualcosa: usa «Aggiorna yt-dlp» nel menu
+Se i video smettono di aprirsi, YouTube ha cambiato qualcosa: usa «Aggiorna yt-dlp» nelle impostazioni,
 in alto a destra. Scarica da PyPI la versione nuova.
 
 Canali, cronologia, Guarda dopo e impostazioni restano sul computer:

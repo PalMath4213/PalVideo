@@ -30,13 +30,16 @@ Recommendations
   Chromium, Edge, Vivaldi, Opera and other Chromium browsers.
   Videos play without the account, so they don't end up in your YouTube history.
   With a Chromium browser on Linux, KDE Wallet may ask for permission: the cookie key is needed.
-  On Windows, recent Chromium browsers don't let other programs read their cookies: use Firefox.
+  On Windows, recent Chromium browsers don't let other programs read their cookies: use "Sign in with Google".
+  "Sign in with Google" is for people without Firefox: it opens Google's own page (only Google sees your password) and
+  keeps the YouTube sign-in on this PC until you press Disconnect. It downloads a web engine of about 100 MB, then
+  deletes it. If you minimize PalVideo the video pauses, and resumes when you reopen the window.
 
 Updates: once a day PalVideo checks GitHub for a new version and offers it with a button at the top;
   yt-dlp, which opens the videos, updates itself from PyPI. Turn this off with "Automatic updates" in
-  the menu. If you installed PalVideo from PalLauncher, PalLauncher updates it.
+  the settings. If you installed PalVideo from PalLauncher, PalLauncher updates it.
 
-If videos stop opening, YouTube has changed something: use "Update yt-dlp" in the menu at the top
+If videos stop opening, YouTube has changed something: use "Update yt-dlp" in the settings, at the top
 right. It downloads the new version from PyPI.
 
 Channels, history, Watch later and settings stay on your computer:

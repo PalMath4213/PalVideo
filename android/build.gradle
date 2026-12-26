@@ -1,0 +1,54 @@
+plugins { id 'com.android.application' version '8.13.2' }
+
+// La versione è quella di palvideo.py, uguale per computer e telefono.
+def versione = (file('../palvideo.py').getText('UTF-8') =~ /(?m)^VERSIONE = "(\d+)\.(\d+)\.(\d+)"$/)[0]
+def firma = System.getenv('PALVIDEO_FIRMA')
+
+android {
+    namespace = 'org.palvideo.app'
+    compileSdk = 35
+    buildToolsVersion = '35.0.0'
+    defaultConfig {
+        applicationId = 'org.palvideo.app'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = (versione[1] as int) * 10000 + (versione[2] as int) * 100 + (versione[3] as int)
+        versionName = "${versione[1]}.${versione[2]}.${versione[3]}"
+        resourceConfigurations += ['it', 'en']
+    }
+    signingConfigs {
+        if (firma) {
+            sua {
+                storeFile = file("$firma/chiave.p12")
+                storePassword = file("$firma/password").text.trim()
+                keyAlias = 'palvideo'
+                keyPassword = storePassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro'
+            if (firma) signingConfig = signingConfigs.sua
+        }
+    }
+    compileOptions {
+        coreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig = true }
+    lint { checkReleaseBuilds = false }
+    packaging { resources.excludes += ['META-INF/*.version', 'META-INF/DEPENDENCIES', 'META-INF/versions/9/**'] }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.9.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.9.0'
+    implementation 'androidx.media3:media3-ui:1.9.0'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'com.github.TeamNewPipe:NewPipeExtractor:v0.27.2'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+}

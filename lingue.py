@@ -16,6 +16,21 @@ EN = {
     # barra in alto e menu
     "Cerca o incolla un link di YouTube": "Search or paste a YouTube link",
     "Qualità massima": "Maximum quality", "Impostazioni": "Settings",
+    "Qualità": "Quality", "Video": "Videos", "Come i video": "Same as videos",
+    "Preferisci 30 fotogrammi al secondo": "Prefer 30 frames per second",
+    "Meno fluido, ma più leggero. I video che ci sono solo a 60 restano a 60.":
+        "Less smooth, but lighter. Videos only available at 60 stay at 60.",
+    "Usa la scheda video per i filmati": "Use the graphics card for playback",
+    "Toglilo solo se vedi immagini rovinate o lo schermo nero.":
+        "Turn it off only if you see a broken picture or a black screen.",
+    "Riproduzione": "Playback", "Velocità iniziale": "Starting speed", ",": ".", "Audio": "Audio",
+    "Normale": "Normal", "Più stabile": "More stable",
+    "Se l'audio gracchia scegli «Più stabile»: il volume però cambia con quasi un secondo di ritardo.":
+        "If the sound crackles choose “More stable”: volume changes will then lag by almost a second.",
+    "Riprendi i video da dove li avevi lasciati": "Resume videos where you left off",
+    "Mostra sempre i sottotitoli, se ci sono": "Always show subtitles when available",
+    "Aspetto": "Appearance", "Ricorda i video che guardo": "Remember the videos I watch",
+    "Aggiornamenti": "Updates", "Fatto": "Done",
     "Colore": "Color", "Blu": "Blue", "Rosso": "Red", "Viola": "Purple", "Verde": "Green", "Arancio": "Orange",
     "Rosa": "Pink", "Come il sistema": "Same as system",
     "Passa da solo al video successivo": "Autoplay the next video",
@@ -56,8 +71,8 @@ EN = {
     "Canale": "Channel", "Apro il video…": "Opening the video…", "Tra poco: ": "Up next: ",
     "Sottotitoli": "Subtitles", "Questo video non ha sottotitoli": "This video has no subtitles",
     "Il video non si apre.": "The video won't open.", "Il video non si apre: ": "The video won't open: ",
-    "Se succede con tutti i video, aggiorna yt-dlp dal menu in alto a destra.":
-        "If this happens with every video, update yt-dlp from the menu at the top right.",
+    "Se succede con tutti i video, aggiorna yt-dlp dalle impostazioni in alto a destra.":
+        "If this happens with every video, update yt-dlp from the settings at the top right.",
     "mpv non risponde.": "mpv isn't responding.", "mpv non è installato.": "mpv isn't installed.",
     "yt-dlp non è installato.": "yt-dlp isn't installed.",
     # account
@@ -68,17 +83,29 @@ EN = {
         "Your recommendations will disappear from PalVideo. Nothing changes in {}.",
     "Vuoi vedere i tuoi consigliati?": "Want to see your recommendations?",
     "PalVideo userà l'accesso a YouTube che hai già nel browser, leggendone i cookie ogni volta che carica "
-    "consigliati, iscrizioni e Shorts. Non li salva e li manda solo a YouTube; la password non la vede.\n\n"
-    "Scegli il browser in cui hai fatto l'accesso a youtube.com:":
+    "consigliati, iscrizioni e Shorts. Non li salva e li manda solo a YouTube; la password non la vede.":
         "PalVideo will use the YouTube sign-in you already have in your browser, reading its cookies each time it "
         "loads recommendations, subscriptions and Shorts. It doesn't save them and sends them only to YouTube; it "
-        "never sees your password.\n\nChoose the browser where you're signed in to youtube.com:",
-    "Non trovo nessun browser da cui prendere l'accesso. Fai l'accesso a youtube.com in Firefox, Brave, Chrome o un "
-    "altro Chromium e riprova.":
-        "Couldn't find a browser to use. Sign in to youtube.com in Firefox, Brave, Chrome or another Chromium "
-        "browser and try again.",
-    "{}: su Windows protegge i cookie e nessun altro programma li può leggere. Usa Firefox.":
-        "{}: on Windows it protects its cookies so no other program can read them. Use Firefox instead.",
+        "never sees your password.",
+    "Accedi con Google": "Sign in with Google",
+    "Si apre la pagina di Google: la password la vede solo Google. PalVideo tiene su questo PC l'accesso a YouTube e "
+    "lo manda solo a YouTube.\n\nPer mostrare la pagina scarica un motore web, circa 100 MB, e lo cancella appena hai "
+    "finito.":
+        "Google's own page will open: only Google sees your password. PalVideo keeps the YouTube sign-in on this PC "
+        "and sends it only to YouTube.\n\nTo show the page it downloads a web engine, about 100 MB, and deletes it as "
+        "soon as you're done.",
+    "Scarico il motore web…": "Downloading the web engine…",
+    "Scarico il motore web… {} MB di {}": "Downloading the web engine… {} of {} MB",
+    "Non sono riuscito a scaricare il motore web. Controlla la connessione e riprova.":
+        "Couldn't download the web engine. Check your connection and try again.",
+    "La pagina di Google non si è aperta. Riprova; se hai installato il .deb, installa quello nuovo da GitHub.":
+        "Google's page didn't open. Try again; if you installed the .deb, install the new one from GitHub.",
+    "I consigliati spariscono da PalVideo e l'accesso viene cancellato da questo PC.":
+        "Your recommendations will disappear from PalVideo and the sign-in will be deleted from this PC.",
+    "L'accesso con Google è scaduto. Scollega l'account e accedi di nuovo.":
+        "Your Google sign-in has expired. Disconnect the account and sign in again.",
+    "{}: su Windows protegge i cookie e nessun altro programma li può leggere. Accedi con Google.":
+        "{}: on Windows it protects its cookies so no other program can read them. Sign in with Google instead.",
     "Annulla": "Cancel", "Chiudi": "Close", "Scollega": "Disconnect", "Collega": "Connect",
     "Non riesco a leggere il tuo account. Apri youtube.com in {}, controlla di aver fatto l'accesso e riprova.":
         "Couldn't read your account. Open youtube.com in {}, check that you're signed in and try again.",
