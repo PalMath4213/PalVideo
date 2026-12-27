@@ -324,6 +324,18 @@ final class YouTube {
         return chiedi("next", new JSONObject().put("videoId", id));
     }
 
+    /** Se a chi ha collegato l'account piace il video, dalla risposta di video(). */
+    static boolean piace(JSONObject d) {
+        for (Object s : tutti(d, "likeStatusEntity")) {
+            if (s instanceof JSONObject && ((JSONObject) s).optString("likeStatus").equals("LIKE")) return true;
+        }
+        return false;
+    }
+
+    static void mettiPiace(String id, boolean si) throws IOException, JSONException {
+        chiedi(si ? "like/like" : "like/removelike", new JSONObject().put("target", new JSONObject().put("videoId", id)));
+    }
+
     /** Il gettone dei commenti nella pagina di un video o di uno Short. */
     static String inizioCommenti(JSONObject d) {
         for (Object s : tutti(d, "itemSectionRenderer")) {

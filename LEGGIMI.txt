@@ -16,6 +16,9 @@ Commenti: accanto ai video nella linguetta «Commenti», negli Shorts con il pul
   non serve l'account; per scriverli sì. Escono con il tuo nome su YouTube e li vedono tutti: partono solo
   premendo «Pubblica» (o Ctrl+Invio).
 
+Ingranaggio nel lettore: qualità del video e lingua, se è doppiato. La lingua preferita sta nelle Impostazioni.
+Mi piace: con l'account collegato, il pulsante sotto il video.
+
 Tasti mentre guardi
   Spazio o clic        pausa
   Frecce sx / dx       indietro / avanti (J e L: 10 secondi)

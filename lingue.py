@@ -73,6 +73,16 @@ EN = {
     "Il video non si apre.": "The video won't open.", "Il video non si apre: ": "The video won't open: ",
     "Se succede con tutti i video, aggiorna yt-dlp dalle impostazioni in alto a destra.":
         "If this happens with every video, update yt-dlp from the settings at the top right.",
+    "Impostazioni…": "Settings…", "Qualità: ": "Quality: ", "Lingua: ": "Language: ",
+    "Lingua: solo l'originale": "Language: original only", "originale": "original", "Originale": "Original",
+    "Lingua dei video": "Video language",
+    "Se il video è doppiato nella lingua che scegli parte così, altrimenti in originale. Per un video solo si cambia "
+    "dall'ingranaggio nel lettore.":
+        "Videos dubbed in the language you choose start in it, the others in their original one. To change a single "
+        "video, use the gear in the player.",
+    "Mi piace": "Like", "Mi piace ✓": "Liked ✓",
+    "Mette o toglie il tuo «Mi piace» su YouTube": "Add or remove your like on YouTube",
+    "Non riesco a salvare il «Mi piace»: ": "Couldn't save your like: ",
     "mpv non risponde.": "mpv isn't responding.", "mpv non è installato.": "mpv isn't installed.",
     "yt-dlp non è installato.": "yt-dlp isn't installed.",
     # account
@@ -124,6 +134,19 @@ EN = {
         "Not sure whether it was posted: check before trying again.",
     "Non riesco a pubblicare: ": "Couldn't post: ",
 }
+# Le lingue in cui di solito YouTube doppia i video.
+LINGUE = {
+    "ar": ("Arabo", "Arabic"), "bn": ("Bengalese", "Bengali"), "zh-Hans": ("Cinese semplificato", "Simplified Chinese"),
+    "zh-Hant": ("Cinese tradizionale", "Traditional Chinese"), "ko": ("Coreano", "Korean"),
+    "fr": ("Francese", "French"), "ja": ("Giapponese", "Japanese"), "el": ("Greco", "Greek"),
+    "he": ("Ebraico", "Hebrew"), "hi": ("Hindi", "Hindi"), "id": ("Indonesiano", "Indonesian"),
+    "en": ("Inglese", "English"), "it": ("Italiano", "Italian"), "ml": ("Malayalam", "Malayalam"),
+    "mr": ("Marathi", "Marathi"), "nl": ("Olandese", "Dutch"), "pl": ("Polacco", "Polish"),
+    "pt": ("Portoghese", "Portuguese"), "pa": ("Punjabi", "Punjabi"), "ro": ("Rumeno", "Romanian"),
+    "ru": ("Russo", "Russian"), "es": ("Spagnolo", "Spanish"), "ta": ("Tamil", "Tamil"), "de": ("Tedesco", "German"),
+    "te": ("Telugu", "Telugu"), "th": ("Thailandese", "Thai"), "tr": ("Turco", "Turkish"),
+    "uk": ("Ucraino", "Ukrainian"), "vi": ("Vietnamita", "Vietnamese"),
+}
 _lingua = "it"
 
 
@@ -135,6 +158,15 @@ def imposta_lingua(nome):
 
 def lingua():
     return _lingua
+
+
+def nome_lingua(codice):
+    """en-US diventa «Inglese (US)»; di una lingua sconosciuta resta il codice."""
+    base, _, resto = codice.partition("-")
+    nome = LINGUE.get(codice)
+    if not nome and base in LINGUE:
+        nome = [f"{n} ({resto})" for n in LINGUE[base]]
+    return nome[_lingua != "it"] if nome else codice
 
 
 def T(testo):

@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
-from lingue import T
+from lingue import LINGUE, T, nome_lingua
 
 VELOCITA = ["0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"]
 # Quanto audio tenere pronto, in millesimi: se il computer è occupato, con poco si sente gracchiare.
@@ -39,6 +39,10 @@ class Impostazioni(QDialog):
                     T("Toglilo solo se vedi immagini rovinate o lo schermo nero."))
 
         self.gruppo(T("Riproduzione"))
+        self.scelta("audio", T("Lingua dei video"), [("", T("Originale"))] + sorted(
+            ((c, nome_lingua(c)) for c in LINGUE), key=lambda v: v[1]), f.cambia_lingua_video,
+                    T("Se il video è doppiato nella lingua che scegli parte così, altrimenti in originale. Per un video "
+                      "solo si cambia dall'ingranaggio nel lettore."))
         self.scelta("velocita", T("Velocità iniziale"), [(v, v.replace(".", T(",")) + "×") for v in VELOCITA],
                     f.regola_lettore)
         self.scelta("scorta", T("Audio"), [("normale", T("Normale")), ("ampia", T("Più stabile"))], f.regola_lettore,

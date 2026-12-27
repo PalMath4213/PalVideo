@@ -21,6 +21,9 @@ final class Dati {
     static final String[] QUALITA = {"0", "360", "480", "720", "1080", "1440", "2160"};     // 0 = automatica
     static final Map<String, String> COLORI = new LinkedHashMap<>();
     static List<Voce> dopo, cronologia, canali;     // nei canali contano solo idCanale e canale
+    static final Map<String, Boolean> PIACE = new java.util.concurrent.ConcurrentHashMap<>();   // i «Mi piace» già letti
+    static final String[] LINGUE = {"ar", "bn", "zh-Hans", "zh-Hant", "ko", "he", "fr", "ja", "el", "hi", "id", "en", "it", "ml", "mr",
+            "nl", "pl", "pt", "pa", "ro", "ru", "es", "ta", "de", "te", "th", "tr", "uk", "vi"};
     static boolean italiano = true;
     private static SharedPreferences p;
 

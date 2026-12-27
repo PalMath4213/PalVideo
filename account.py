@@ -3,6 +3,7 @@
 
 Uso: account.py BROWSER home | seguiti [CANALE…] | shorts [SEGUITO]     BROWSER "-" = senza account
      account.py BROWSER commenta VIDEO COMMENTO    pubblica il testo preso da stdin
+     account.py BROWSER piace VIDEO [si | no]      legge il «Mi piace», oppure lo mette o lo toglie
 I cookie li legge yt-dlp e vanno solo a YouTube; qui non si stampano né si salvano.
 """
 import base64
@@ -137,6 +138,17 @@ def commenta(y, video, verso):
     print(json.dumps({"fatto": True, "commento": leggi_yt.commento(nuovo) if nuovo else None}), flush=True)
 
 
+def piace(y, video, metti=""):
+    chiedi = collegato(y, "piace")
+    if metti:
+        chiedi("like/like" if metti == "si" else "like/removelike", {"target": {"videoId": video}})
+        si = metti == "si"
+    else:
+        stati = nodi(chiedi("next", {"videoId": video}), "likeStatusEntity")
+        si = any(s.get("likeStatus") == "LIKE" for s in stati if isinstance(s, dict))
+    print(json.dumps({"piace": si}), flush=True)
+
+
 def shorts(y, seguito):
     chiedi = collegato(y, "shorts")
     visti = set()
@@ -217,6 +229,8 @@ def main():
             shorts(y, resto[0] if resto else None)
         elif modo == "commenta":
             commenta(y, *resto)
+        elif modo == "piace":
+            piace(y, *resto)
         elif modo != "prova":
             pagina = {"home": ["https://www.youtube.com/feed/recommended"],
                       "seguiti": ["https://www.youtube.com/feed/subscriptions"]}[modo]

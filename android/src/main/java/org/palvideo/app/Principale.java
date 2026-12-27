@@ -74,7 +74,7 @@ public final class Principale extends Activity implements Lettore.Ascolta, Sched
     private RecyclerView lista;
     private GridLayoutManager griglia;
     private Schede schede, prossimi;
-    private TextView stato, titolo, dettagli, nomeCanale, segui, tastoDopo, tastoQualita, descrizione, errore;
+    private TextView stato, titolo, dettagli, nomeCanale, segui, tastoPiace, tastoDopo, tastoQualita, tastoLingua, descrizione, errore;
     private ProgressBar attesa;
     private EditText campo;
     private LinearLayout idee;
@@ -87,7 +87,8 @@ public final class Principale extends Activity implements Lettore.Ascolta, Sched
     private int scheda;
     private String ricerca = "", canale = "", nome = "";     // sopra la scheda: una ricerca o un canale
     private boolean shorts, carica, pieno, dalFeed, bloccato, inPip;
-    private String categoria = "";
+    private String categoria = "", parlata = "";
+    private final java.util.Set<String> inCorso = new java.util.HashSet<>();       // i «Mi piace» che stanno partendo
     private YouTube.Pagina pagina;
     private int giro;
     private String aspetto = "";
@@ -105,6 +106,7 @@ public final class Principale extends Activity implements Lettore.Ascolta, Sched
         super.onCreate(b);
         Dati.apri(this);
         misura(this);
+        parlata = Dati.testo("audio", "");
         lettore = new Lettore(this, this);
         lettore.player.addListener(new Player.Listener() {
             @Override
@@ -324,13 +326,15 @@ public final class Principale extends Activity implements Lettore.Ascolta, Sched
             Dati.segui(lettore.voce);
             pulsanti();
         });
+        tastoPiace = tasto(this, "", () -> piace(lettore.voce));
         tastoDopo = tasto(this, "", () -> {
             Dati.cambiaDopo(lettore.voce);
             pulsanti();
         });
-        tastoQualita = tasto(this, "", this::scegliQualita);
+        tastoQualita = tasto(this, "", () -> Scelte.qualita(this, lettore, false, this::pulsanti));
+        tastoLingua = tasto(this, "", () -> Scelte.lingue(this, lettore, this::pulsanti));
         LinearLayout tasti = pila(this, false);
-        for (TextView t : new TextView[]{nomeCanale, segui, tastoDopo, tastoQualita,
+        for (TextView t : new TextView[]{nomeCanale, segui, tastoPiace, tastoLingua, tastoQualita, tastoDopo,
                 tasto(this, T("Condividi", "Share"), () -> condividi(lettore.voce))}) tasti.addView(t, lp(GIUSTO, GIUSTO, 0, 0, 0, 8, 0));
         HorizontalScrollView fila = new HorizontalScrollView(this);
         fila.setHorizontalScrollBarEnabled(false);
@@ -734,7 +738,12 @@ public final class Principale extends Activity implements Lettore.Ascolta, Sched
         foglio(0);
         schermo.hideController();
         verso.enable();
-        Fuori.fai(() -> YouTube.pagina(YouTube.video(v.id), "next", false), (p, e) -> {
+        Fuori.fai(() -> {
+            org.json.JSONObject d = YouTube.video(v.id);
+            if (YouTube.collegato()) Dati.PIACE.putIfAbsent(v.id, YouTube.piace(d));
+            return YouTube.pagina(d, "next", false);
+        }, (p, e) -> {
+            if (lettore.voce == v) pulsanti();
             if (p != null && lettore.voce == v) prossimi.metti(p.voci);
         });
     }
@@ -757,31 +766,72 @@ public final class Principale extends Activity implements Lettore.Ascolta, Sched
         scelto(segui, !si);
         segui.setVisibility(v.idCanale.isEmpty() ? View.GONE : View.VISIBLE);
         tastoDopo.setText(Dati.trova(Dati.dopo, v.id) != null ? T("Salvato ✓", "Saved ✓") : T("Guarda dopo", "Watch later"));
+        tastoPiace.setText(Boolean.TRUE.equals(Dati.PIACE.get(v.id)) ? T("Mi piace ✓", "Liked ✓") : T("Mi piace", "Like"));
+        tastoLingua.setVisibility(lettore.lingue.size() > 1 ? View.VISIBLE : View.GONE);
+        tastoLingua.setText(T("Lingua: ", "Language: ") + Scelte.lingua(lettore));
         tastoQualita.setText(T("Qualità: ", "Quality: ") + Impostazioni.nomeQualita("" + Dati.qualita(this, false)));
     }
 
-    /** Cambia la qualità della rete in uso, come nelle Impostazioni. */
-    private void scegliQualita() {
-        boolean dati = getSystemService(android.net.ConnectivityManager.class).isActiveNetworkMetered();
-        String[] nomi = new String[Dati.QUALITA.length];
-        int ora = 0;
-        for (int i = 0; i < nomi.length; i++) {
-            nomi[i] = Impostazioni.nomeQualita(Dati.QUALITA[i]);
-            if (Dati.QUALITA[i].equals("" + Dati.qualita(this, false))) ora = i;
+    @Override
+    public void lingue() {
+        if (!corti.aperti) pulsanti();
+    }
+
+    @Override
+    public void regola() {
+        Scelte.tutte(this, lettore, () -> { });
+    }
+
+    /** Mette o toglie il «Mi piace»: succede solo toccando il pulsante. */
+    @Override
+    public void piace(Voce v) {
+        if (v == null) return;
+        if (!YouTube.collegato()) {
+            new AlertDialog.Builder(this).setMessage(T("Per mettere «Mi piace» collega il tuo account YouTube.", "Connect your YouTube account to like videos."))
+                    .setPositiveButton(T("Collega", "Connect"), (d, w) -> startActivityForResult(new Intent(this, Accesso.class), 3))
+                    .setNegativeButton(T("Annulla", "Cancel"), null).show();
+            return;
         }
-        new AlertDialog.Builder(this).setTitle(dati ? T("Qualità con i dati mobili", "Quality on mobile data") : T("Qualità con il Wi‑Fi", "Quality on Wi‑Fi"))
-                .setSingleChoiceItems(nomi, ora, (d, i) -> {
-                    Dati.metti(dati ? "qualita_dati" : "qualita", Dati.QUALITA[i]);
-                    lettore.regola(false);
-                    pulsanti();
-                    d.dismiss();
-                }).show();
+        if (!inCorso.add(v.id)) return;
+        boolean si = !Boolean.TRUE.equals(Dati.PIACE.get(v.id));
+        Dati.PIACE.put(v.id, si);
+        disegnaPiace(v);
+        Fuori.fai(() -> {
+            YouTube.mettiPiace(v.id, si);
+            return true;
+        }, (r, e) -> {
+            inCorso.remove(v.id);
+            if (e == null) return;
+            Dati.PIACE.put(v.id, !si);
+            if (isDestroyed()) return;
+            disegnaPiace(v);
+            boolean perso = e instanceof YouTube.Rifiuto && ((YouTube.Rifiuto) e).codice == 401;
+            Toast.makeText(this, perso ? T("L'accesso è scaduto: collega di nuovo l'account dalle Impostazioni.",
+                    "Your sign-in has expired: connect your account again in Settings.")
+                    : T("Non riesco a salvare il «Mi piace».", "Couldn't save your like."), Toast.LENGTH_LONG).show();
+        });
+    }
+
+    private void disegnaPiace(Voce v) {
+        if (v.shorts) corti.trovato(v);
+        else pulsanti();
+    }
+
+    /** Se il video piace già all'account. */
+    private void leggiPiace(Voce v) {
+        if (!YouTube.collegato() || Dati.PIACE.containsKey(v.id)) return;
+        Fuori.fai(() -> YouTube.piace(YouTube.video(v.id)), (si, e) -> {
+            if (si == null || isDestroyed()) return;
+            Dati.PIACE.putIfAbsent(v.id, si);
+            disegnaPiace(v);
+        });
     }
 
     @Override
     public void trovato(Voce v, StreamInfo i) {
         if (v.shorts) {
             corti.trovato(v);
+            leggiPiace(v);
             return;
         }
         NumberFormat n = NumberFormat.getInstance(Dati.italiano ? Locale.ITALY : Locale.US);
@@ -963,6 +1013,12 @@ public final class Principale extends Activity implements Lettore.Ascolta, Sched
         commenti.account();
         commentiCorti.account();
         lettore.regola(corti.aperti);
+        if (!parlata.equals(Dati.testo("audio", ""))) lettore.nuovaPreferita();
+        parlata = Dati.testo("audio", "");
+        if (!accesso.equals(YouTube.cookie)) {
+            Dati.PIACE.clear();
+            if (lettore.voce != null) leggiPiace(lettore.voce);
+        }
         pulsanti();
         // Dopo aver collegato o scollegato l'account gli elenchi cambiano.
         if (!accesso.equals(YouTube.cookie) && guarda.getVisibility() != View.VISIBLE) mostra();

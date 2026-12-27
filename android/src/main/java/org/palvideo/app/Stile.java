@@ -123,6 +123,7 @@ final class Stile {
                 CERCA = "O10.5 10.5 6.5M15.5 15.5L21 21", INGRANAGGIO = "M4 7H13M17 7H20M4 17H7M11 17H20M15 4.5V9.5M9 14.5V19.5",
                 INDIETRO = "M20 12H4M11 5L4 12L11 19", CHIUDI = "M6 6L18 18M18 6L6 18",
                 COMMENTI = "M4 4H20V16H12L7 20.5V16H4Z", INVIA = "M4 12L20 4L14 20L11 13Z",
+                PIACE = "M3 10.5H7V21H3ZM7 11L11.5 3L14 4.5L13 9.5H20L21 11.5L19 19.5L17.5 21H7",
                 CONDIVIDI = "M12 15V3M7.5 7L12 3L16.5 7M5 12V21H19V12", ALTRO = "O12 5 .8M0 0O12 12 .8M0 0O12 19 .8";
         private final Paint penna = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path traccia = new Path();
@@ -150,6 +151,11 @@ final class Stile {
                     else traccia.lineTo(x, y);
                 }
             }
+        }
+
+        Icona piena() {
+            penna.setStyle(Paint.Style.FILL_AND_STROKE);
+            return this;
         }
 
         @Override

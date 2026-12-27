@@ -165,6 +165,21 @@ local function disegna()
     scritta(x, yb, 5, 18, "CC", a)
     if p["sub-visibility"] and p.sid then rett(x - 11 * k, yb + 11 * k, 22 * k, 2.5 * k, BLU, 0) end
 
+    -- L'ingranaggio: un anello con otto denti.
+    x = x - 46 * k
+    a = tasto("impostazioni", x, 44 * k)
+    local denti = {}
+    for i = 0, 31 do
+        local t, raggio = (i - 0.5) / 32 * 2 * math.pi, (i % 4 < 2 and 10 or 7.4) * k
+        denti[#denti + 1] = string.format("%.2f %.2f", math.cos(t) * raggio, math.sin(t) * raggio)
+    end
+    local buco, c = 3.4 * k, 3.4 * k * 0.5523
+    forma(x, yb, BIANCO, a, "m " .. denti[1] .. " l " .. table.concat(denti, " ", 2) .. string.format(
+        " m %.2f 0 b %.2f %.2f %.2f %.2f 0 %.2f b %.2f %.2f %.2f %.2f %.2f 0 " ..
+        "b %.2f %.2f %.2f %.2f 0 %.2f b %.2f %.2f %.2f %.2f %.2f 0",
+        buco, buco, -c, c, -buco, -buco, -c, -buco, -buco, -c, -buco,
+        -buco, c, -c, buco, buco, c, buco, buco, c, buco))
+
     tela.res_x, tela.res_y = w, h
     tela.data = table.concat(r, "\n")
     tela:update()
@@ -185,7 +200,7 @@ local function mostra()
 end
 
 local function zona()
-    for _, nome in ipairs({"tempo", "volume", "pausa", "muto", "velocita", "schermo", "cc"}) do
+    for _, nome in ipairs({"tempo", "volume", "pausa", "muto", "velocita", "schermo", "cc", "impostazioni"}) do
         local z = visibile and zone[nome]
         if z and mx >= z[1] and mx <= z[3] and my >= z[2] and my <= z[4] then return nome end
     end
@@ -221,12 +236,15 @@ local azioni = {
     velocita = function() mp.commandv("cycle-values", "speed", "1", "1.25", "1.5", "2", "0.5", "0.75") end,
 }
 
+local premuto                                -- il menu si apre al rilascio: prima il mouse è ancora di mpv
 mp.add_forced_key_binding("MBTN_LEFT", "clic", function(e)
     if e.event == "down" or e.event == "press" then
         local z = zona()
         if z == "tempo" or z == "volume" then
             trascina = z
             sposta(false)
+        elseif z == "impostazioni" then
+            premuto = true
         else
             (azioni[z] or azioni.pausa)()
         end
@@ -236,6 +254,10 @@ mp.add_forced_key_binding("MBTN_LEFT", "clic", function(e)
         sposta(true)
         trascina, meta = nil, nil
         mostra()
+    end
+    if (e.event == "up" or e.event == "press") and premuto then
+        premuto = false
+        if zona() == "impostazioni" then mp.commandv("script-message", "impostazioni") end
     end
 end, {complex = true})
 

@@ -16,6 +16,9 @@ Comments: next to videos in the "Comments" tab, for Shorts with the button at th
   no account; writing does. They appear under your name on YouTube, visible to everyone, and are sent only
   when you press "Post" (or Ctrl+Enter).
 
+Gear in the player: video quality and language, if dubbed. Your preferred language is in Settings.
+Like: with your account connected, the button under the video.
+
 Keys while watching
   Space or click        pause
   Left / right arrow    back / forward (J and L: 10 seconds)

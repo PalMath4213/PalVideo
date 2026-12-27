@@ -11,10 +11,13 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.hls.HlsManifest;
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
@@ -24,21 +27,28 @@ import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.localization.ContentCountry;
 import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.stream.AudioStream;
+import org.schabi.newpipe.extractor.stream.AudioTrackType;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.SubtitlesStream;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Trova gli indirizzi di un video e lo riproduce. Uno solo per video e Shorts. */
 @OptIn(markerClass = UnstableApi.class)
 final class Lettore implements Player.Listener {
     interface Ascolta {
         void trovato(Voce v, StreamInfo i);
+
+        /** Si sa in che lingue c'è il video aperto. */
+        void lingue();
 
         void finito();
 
@@ -60,11 +70,17 @@ final class Lettore implements Player.Listener {
             return size() > 30;
         }
     });
+    // ExoPlayer cambia nome a qualche lingua.
+    private static final Map<String, String> NOMI = Map.of("ms-ind", "id", "hbs-hrv", "hr", "hbs-srp", "sr", "no-nob", "nb");
+    private static final Map<String, String> SCELTE = new HashMap<>();     // la lingua scelta per un video solo
+    /** Le lingue dell'audio, ognuna con true se è l'originale. */
+    final Map<String, Boolean> lingue = new LinkedHashMap<>();
     final ExoPlayer player;
     Voce voce;
     private final Context c;
     private final Ascolta ascolta;
     private final DefaultMediaSourceFactory fonti;
+    private boolean hls;
     private boolean diretti;    // l'HLS non è andato: si usano i file diretti
     private int riprove;
 
@@ -105,6 +121,7 @@ final class Lettore implements Player.Listener {
         riprove = 0;
         diretti = false;
         voce = v;
+        lingue.clear();
         player.stop();
         player.clearMediaItems();
         carica(v, 0);
@@ -142,12 +159,21 @@ final class Lettore implements Player.Listener {
         }
         regola(v.shorts);
         MediaSource m = null;
-        if (!diretti && i.getHlsUrl() != null && !i.getHlsUrl().isEmpty()) {
+        lingue.clear();
+        for (AudioStream a : i.getAudioStreams()) {
+            if (a.getAudioLocale() != null) {
+                lingue.merge(a.getAudioLocale().toLanguageTag(), a.getAudioTrackType() == AudioTrackType.ORIGINAL, Boolean::logicalOr);
+            }
+        }
+        regolaLingua();
+        hls = !diretti && i.getHlsUrl() != null && !i.getHlsUrl().isEmpty();
+        if (hls) {
             m = fonti.createMediaSource(b.setUri(i.getHlsUrl()).setMimeType(MimeTypes.APPLICATION_M3U8).build());
         } else {
             VideoStream video = scegli(i.getVideoOnlyStreams(), Dati.qualita(c, v.shorts));
             AudioStream audio = null;
             for (AudioStream a : i.getAudioStreams()) {
+                if (a.getAudioLocale() != null && !lingua().isEmpty() && !a.getAudioLocale().toLanguageTag().equals(lingua())) continue;
                 if (a.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP && a.isUrl()
                         && (audio == null || a.getAverageBitrate() > audio.getAverageBitrate())) audio = a;
             }
@@ -167,6 +193,70 @@ final class Lettore implements Player.Listener {
         player.setMediaSource(m, da);
         player.prepare();
         player.play();
+        ascolta.lingue();
+    }
+
+    /** La lingua scelta per questo video, poi la preferita, poi l'originale; "" se il video non lo dice. */
+    String lingua() {
+        for (String voluta : new String[]{voce == null ? null : SCELTE.get(voce.id), Dati.testo("audio", "")}) {
+            if (voluta == null || voluta.isEmpty()) continue;
+            String trovata = "";
+            for (Map.Entry<String, Boolean> e : lingue.entrySet()) {
+                // Può arrivare come «en» o «en-US»; se ci sono tutte e due vince l'originale.
+                boolean uguale = e.getKey().equalsIgnoreCase(voluta) || e.getKey().split("-")[0].equalsIgnoreCase(voluta);
+                if (uguale && (trovata.isEmpty() || e.getValue())) trovata = e.getKey();
+            }
+            if (!trovata.isEmpty()) return trovata;
+        }
+        for (Map.Entry<String, Boolean> e : lingue.entrySet()) if (e.getValue()) return e.getKey();
+        return "";
+    }
+
+    void scegliLingua(String codice) {
+        SCELTE.put(voce.id, codice);
+        cambiaLingua();
+    }
+
+    /** Dalle Impostazioni: la nuova preferita vale anche dove se n'era scelta un'altra. */
+    void nuovaPreferita() {
+        SCELTE.clear();
+        if (voce != null) cambiaLingua();
+    }
+
+    private void cambiaLingua() {
+        if (lingue.size() < 2) return;
+        if (hls) regolaLingua();
+        else carica(voce, Math.max(1, player.getCurrentPosition()));
+    }
+
+    /** Senza una lingua indicata ExoPlayer sceglierebbe quella del telefono, anche se il video è doppiato. */
+    private void regolaLingua() {
+        String l = lingua();
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setPreferredAudioLanguage(l.isEmpty() ? null : l).build());
+    }
+
+    @Override
+    public void onTracksChanged(Tracks tutte) {
+        if (voce == null || !hls || tutte.isEmpty()) return;
+        Set<String> originali = new HashSet<>();
+        if (player.getCurrentManifest() instanceof HlsManifest) {
+            for (HlsMultivariantPlaylist.Rendition r : ((HlsManifest) player.getCurrentManifest()).multivariantPlaylist.audios) {
+                if (String.valueOf(r.url).contains("acont%3Doriginal")) originali.add(r.format.language);
+            }
+        }
+        Map<String, Boolean> nuove = new LinkedHashMap<>();
+        for (Tracks.Group g : tutte.getGroups()) {
+            for (int i = 0; g.getType() == C.TRACK_TYPE_AUDIO && i < g.length; i++) {
+                String l = g.getTrackFormat(i).language;
+                if (l != null) nuove.put(NOMI.getOrDefault(l, l), originali.contains(l));
+            }
+        }
+        if (nuove.equals(lingue)) return;
+        lingue.clear();
+        lingue.putAll(nuove);
+        regolaLingua();
+        ascolta.lingue();
     }
 
     /** Applica qualità e fluidità scelte; vale subito anche per il video aperto. */

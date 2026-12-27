@@ -9,6 +9,8 @@ A lightweight window for YouTube videos and Shorts, on Linux, Windows and Androi
   with Google. It works without an account too.
 - **Comments**: read them next to the video, and write or reply once your account is connected.
 - **Follow channels** without an account: they are saved on your computer.
+- **Likes**: with your account connected, like and unlike videos and Shorts.
+- **Video language**: pick a dubbed language, or the original, from the gear in the player; your preferred one is in Settings.
 - **Resume where you left off**, choose the quality, also for Shorts only, use subtitles, chapters, speed and full screen.
 - **Built-in updates** on computers, for PalVideo and for yt-dlp, the part that opens the videos.
 - **English and Italian.**
@@ -17,11 +19,11 @@ A lightweight window for YouTube videos and Shorts, on Linux, Windows and Androi
 
 | System | File | How |
 |---|---|---|
-| Bazzite, Fedora, any Linux with Flatpak | `PalVideo-1.6.1.flatpak` | `flatpak install --user PalVideo-1.6.1.flatpak` |
-| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palvideo_1.6.1_amd64.deb` | `sudo apt install ./palvideo_1.6.1_amd64.deb` |
-| Any Linux, **without installing** | `PalVideo-1.6.1-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
-| Windows 10/11 (experimental) | `PalVideo-1.6.1-setup.exe` | double-click |
-| Android 8 or later, phones and tablets (experimental) | `PalVideo-1.6.1.apk` | open it on the phone and allow the installation |
+| Bazzite, Fedora, any Linux with Flatpak | `PalVideo-1.7.0.flatpak` | `flatpak install --user PalVideo-1.7.0.flatpak` |
+| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palvideo_1.7.0_amd64.deb` | `sudo apt install ./palvideo_1.7.0_amd64.deb` |
+| Any Linux, **without installing** | `PalVideo-1.7.0-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
+| Windows 10/11 (experimental) | `PalVideo-1.7.0-setup.exe` | double-click |
+| Android 8 or later, phones and tablets (experimental) | `PalVideo-1.7.0.apk` | open it on the phone and allow the installation |
 
 All files are on the [Releases](../../releases/latest) page. The computer versions are for 64-bit PCs (x86-64).
 
@@ -36,24 +38,24 @@ old one, or use [PalLauncher](https://github.com/PalMath4213/PalLauncher).
 **Bazzite, Fedora and any Linux with Flatpak**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.6.1/PalVideo-1.6.1.flatpak
-flatpak install --user ./PalVideo-1.6.1.flatpak
+curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.7.0/PalVideo-1.7.0.flatpak
+flatpak install --user ./PalVideo-1.7.0.flatpak
 flatpak run org.palvideo.PalVideo
 ```
 
 **Debian, Ubuntu, Mint**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.6.1/palvideo_1.6.1_amd64.deb
-sudo apt install ./palvideo_1.6.1_amd64.deb
+curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.7.0/palvideo_1.7.0_amd64.deb
+sudo apt install ./palvideo_1.7.0_amd64.deb
 ```
 
 **Without installing (AppImage)**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.6.1/PalVideo-1.6.1-x86_64.AppImage
-chmod +x PalVideo-1.6.1-x86_64.AppImage
-./PalVideo-1.6.1-x86_64.AppImage
+curl -fLO https://github.com/PalMath4213/PalVideo/releases/download/v1.7.0/PalVideo-1.7.0-x86_64.AppImage
+chmod +x PalVideo-1.7.0-x86_64.AppImage
+./PalVideo-1.7.0-x86_64.AppImage
 ```
 
 ## Your account and your data

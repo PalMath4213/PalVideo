@@ -17,7 +17,7 @@ import time
 import zipfile
 from importlib import metadata
 
-VERSIONE = "1.6.1"
+VERSIONE = "1.7.0"
 ID = "org.palvideo.PalVideo"
 PACCHETTO = 1       # aumenta quando un aggiornamento ha bisogno anche di librerie nuove
 PAGINA_VERSIONI = "https://github.com/PalMath4213/PalVideo/releases/latest"
@@ -156,7 +156,7 @@ import accessi
 import motore
 import commenti
 from impostazioni import SCORTE, Impostazioni
-from lingue import T, imposta_lingua, lingua
+from lingue import LINGUE, T, imposta_lingua, lingua, nome_lingua
 
 PAGINA = 30
 PAESE = (re.findall("_([A-Z]{2})$", QLocale.system().name()) or ["US"])[0]
@@ -164,6 +164,8 @@ AGENTE = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)
 VIDEO_INIZIALI = "video divertenti italiano"
 SHORTS_INIZIALI = "shorts italia"
 QUALITA = ["360", "480", "720", "1080", "1440", "2160"]
+FORMATO = ("url", "protocol", "height", "width", "fps", "vcodec", "acodec", "format_id", "language",
+           "language_preference")
 ROLE = Qt.ItemDataRole.UserRole
 COLORI = {"Blu": "#8ab4f8", "Rosso": "#ff5c5c", "Viola": "#c39bff", "Verde": "#6fdc9c", "Arancio": "#ffb155",
           "Rosa": "#ff8fc7"}
@@ -183,10 +185,15 @@ SCHEDE = [("Home", "casa"), ("Shorts", "shorts"), ("Seguiti", "seguiti"), ("Guar
           ("Cronologia", "cronologia")]
 
 
+def lato_corto(f):
+    """1080 per un video da 1080p, anche verticale."""
+    return min(f["height"], f.get("width") or f["height"])
+
+
 def carica_dati():
     dati = {"canali": [], "qualita": "720", "volume": 80, "ultime": {}, "account": "", "lingua": "",
             "aggiorna": True, "controllo": 0,
-            "qualita_shorts": "", "fps30": False, "scheda": True, "velocita": "1", "scorta": "normale",
+            "qualita_shorts": "", "audio": "", "fps30": False, "scheda": True, "velocita": "1", "scorta": "normale",
             "riprendi": True, "sottotitoli": False, "ricorda": True,
             "colore": "Blu", "successivo": True, "dopo": [], "cronologia": []}
     try:
@@ -201,6 +208,8 @@ def carica_dati():
         dati[elenco] = [v for v in dati[elenco] if not v.get("fonte")]
     if dati["qualita"] not in QUALITA:
         dati["qualita"] = "720"
+    if dati["audio"] not in LINGUE:
+        dati["audio"] = ""
     if dati["qualita_shorts"] not in QUALITA:
         dati["qualita_shorts"] = ""
     return dati
@@ -931,6 +940,11 @@ class Finestra(QWidget):
         self.dati = carica_dati()
         self.voce = None
         self.in_pausa = self.sospeso = False
+        self.da = self.punto = 0        # da dove far ripartire il video, e dove è arrivato
+        self.lingue_scelte = {}         # la lingua scelta per un video solo
+        self.piace, self.mette_piace, self.legge_piace = {}, None, None
+        self.attesa_piace = QTimer(self, singleShot=True, interval=2500)
+        self.attesa_piace.timeout.connect(self.leggi_piace)
         self.accesso = None
         imposta_lingua(self.dati["lingua"] or QLocale.system().name())
         self.carattere = scegli_carattere(QApplication.instance())
@@ -1074,6 +1088,8 @@ class Finestra(QWidget):
         self.del_canale.clicked.connect(self.apri_canale)
         self.segui = QPushButton(T("Segui"), objectName="forte")
         self.segui.clicked.connect(self.cambia_segui)
+        self.tasto_piace = QPushButton(toolTip=T("Mette o toglie il tuo «Mi piace» su YouTube"))
+        self.tasto_piace.clicked.connect(self.cambia_piace)
         self.tasto_dopo = QPushButton(toolTip=T("Aggiungi a Guarda dopo o toglilo"))
         self.tasto_dopo.clicked.connect(lambda: self.cambia_dopo(self.voce))
         self.prec = QPushButton("↑", toolTip=T("Short precedente"))
@@ -1086,8 +1102,8 @@ class Finestra(QWidget):
         self.tasto_commenti = QPushButton(T("Commenti"), checkable=True, objectName="pillola",
                                           toolTip=T("Mostra o nasconde i commenti"))
         self.tasto_commenti.toggled.connect(lambda _: self.aggiorna_accanto())
-        for w in (self.del_canale, self.segui, self.tasto_dopo, self.tasto_commenti, self.prec, self.succ,
-                  self.tasto_lato):
+        for w in (self.del_canale, self.segui, self.tasto_piace, self.tasto_dopo, self.tasto_commenti, self.prec,
+                  self.succ, self.tasto_lato):
             s.addWidget(w)
 
         self.accanto = QWidget(objectName="lato")
@@ -1593,6 +1609,7 @@ class Finestra(QWidget):
         if self.dati["account"] == "google" and account != "google" and os.path.exists(accessi.file_google()):
             os.remove(accessi.file_google())
         self.dati["account"] = account
+        self.piace.clear()
         self.elenchi.clear()
         self.shorts_pronti = False
         salva_dati(self.dati)
@@ -1600,6 +1617,8 @@ class Finestra(QWidget):
         if self.voce:
             self.commenti.ferma()
             self.aggiorna_accanto()
+            self.aggiorna_sotto()
+            self.leggi_piace()
             return
         self.campo.clear()
         self.cambia_scheda(self.gruppo.checkedId())
@@ -1795,10 +1814,11 @@ class Finestra(QWidget):
             self.griglia.setCurrentIndex(self.griglia.modello.index(riga))
             self.apri(voci[riga])
 
-    def apri(self, voce):
+    def apri(self, voce, da=0):
         self.voce = voce
         self.riprove = 0
-        self.ricomincia = False
+        self.da = self.punto = da
+        self.attesa_piace.start()
         self.info = {}
         self.finito = False
         self.lato.hide()
@@ -1831,7 +1851,7 @@ class Finestra(QWidget):
 
         def fatto(righe, errore):
             self.risolvo.pop(ident, None)
-            parti = (self.scegli_hls(righe[0], self.limite(voce)) or self.scegli_diretti(righe[0])) if righe else []
+            parti = (self.scegli_hls(righe[0], voce) or self.scegli_diretti(righe[0], voce)) if righe else []
             if parti:
                 self.risolvo[ident] = Controllo(self.rete, parti, lambda buono: controllato(buono, righe))
             elif errore and not rifiuto and lingua() != "en":
@@ -1844,7 +1864,7 @@ class Finestra(QWidget):
             self.risolvo.pop(ident, None)
             if buono or prove >= 2:
                 pronto(righe, "")
-            elif self.scegli_hls(righe[0], self.limite(voce)):
+            elif self.scegli_hls(righe[0], voce):
                 pronto(righe, "", True)
             else:
                 self.risolvi(voce, False, prove + 1, rifiuto)
@@ -1856,7 +1876,7 @@ class Finestra(QWidget):
                 voce.update(titolo=rifiuto and voce["titolo"] or r.get("title") or "",
                             canale=r.get("channel") or voce["canale"],
                             url_canale=r.get("channel_url") or voce["url_canale"])
-                scelte = [x for x in (self.scegli_hls(r, self.limite(voce)), self.scegli_diretti(r)) if x]
+                scelte = [x for x in (self.scegli_hls(r, voce), self.scegli_diretti(r, voce)) if x]
                 if scambia:
                     scelte.reverse()
                 if not voce.get("durata") and not voce["shorts"]:
@@ -1864,6 +1884,11 @@ class Finestra(QWidget):
                 voce["info"] = voce.get("info") or visualizzazioni(r.get("view_count"))
                 self.risolti[ident] = (time.time(), scelte[0], {
                     "riserva": scelte[1] if len(scelte) > 1 else [],
+                    "voce": voce, "lingue": self.lingue_audio(r),
+                    # Bastano questi per cambiare lingua o qualità senza richiedere tutto a YouTube.
+                    "formati": [{k: f.get(k) for k in FORMATO} for f in r.get("formats") or []
+                                if f.get("protocol") == "m3u8_native" and f.get("url")],
+                    "altezze": {lato_corto(f) for f in r.get("formats") or [] if f.get("height")},
                     "dettagli": " · ".join(x for x in (visualizzazioni(r.get("view_count")),
                                                        data_scritta(r.get("upload_date")),
                                                        migliaia(r["like_count"]) + " " + T("mi piace")
@@ -1884,18 +1909,45 @@ class Finestra(QWidget):
                                            "--", f"https://www.youtube.com/watch?v={ident}"], fatto)
 
     @staticmethod
-    def scegli_diretti(r):
-        return [f["url"] for f in r.get("requested_formats") or [r] if f.get("url")]
+    def lingue_audio(r):
+        """{codice: è l'originale}, solo per i video che ne hanno più di una."""
+        lingue = {}
+        for f in r.get("formats") or []:
+            if f.get("vcodec") == "none" and f.get("language") and f.get("url"):
+                c = f["language"]
+                lingue[c] = lingue.get(c, False) or (f.get("language_preference") or 0) >= 10
+        return lingue if len(lingue) > 1 else {}
+
+    def lingua_di(self, voce, lingue):
+        """Quella scelta per questo video, poi la preferita, poi l'originale."""
+        for voluta in (self.lingue_scelte.get(voce["id"]), self.dati["audio"]):
+            # Una lingua può arrivare come «en» o «en-US»; a parità vince l'originale.
+            uguali = voluta and [c for c in lingue if c == voluta or c.split("-")[0] == voluta]
+            if uguali:
+                return max(uguali, key=lambda c: (lingue[c], c == voluta))
+        return next((c for c in lingue if lingue[c]), "")
+
+    def scegli_diretti(self, r, voce):
+        scelti = [f for f in r.get("requested_formats") or [r] if f.get("url")]
+        lingua = self.lingua_di(voce, self.lingue_audio(r))
+        if len(scelti) == 2 and lingua and scelti[1].get("language") != lingua:
+            altri = [f for f in r["formats"] if f.get("vcodec") == "none" and f.get("language") == lingua
+                     and f.get("url") and f.get("protocol") == "https"]
+            if altri:
+                scelti[1] = max(altri, key=lambda f: f.get("abr") or 0)
+        return [f["url"] for f in scelti]
 
     def limite(self, voce):
         return voce["shorts"] and self.dati["qualita_shorts"] or self.dati["qualita"]
 
-    def scegli_hls(self, r, limite):
+    def scegli_hls(self, r, voce):
         """Video e audio in HLS: YouTube rallenta molto i file diretti quando si parte da metà."""
         hls = [f for f in r.get("formats") or [] if f.get("protocol") == "m3u8_native" and f.get("url")]
         video = [f for f in hls if f.get("height") and f.get("acodec") == "none"
-                 and min(f["height"], f.get("width") or f["height"]) <= int(limite)]
+                 and lato_corto(f) <= int(self.limite(voce))]
         audio = [f for f in hls if f.get("vcodec") == "none"]
+        lingua = self.lingua_di(voce, self.lingue_audio(r))
+        audio = [f for f in audio if f.get("language") == lingua] or audio
         if not video or not audio:
             return []
         lento = self.dati["fps30"]
@@ -1935,8 +1987,8 @@ class Finestra(QWidget):
         self.lettore.comando("set_property", "pause", self.sospeso)
         self.lettore.comando("show-text", "", 1)
         visto = self.visti[voce["id"]]
-        riprende = (self.dati["riprendi"] or self.ricomincia) and not voce["shorts"]
-        inizio = visto["pos"] if riprende and 15 < visto["pos"] < visto["dur"] - 20 else 0
+        riprende = self.dati["riprendi"] and not voce["shorts"]
+        inizio = self.da or (visto["pos"] if riprende and 15 < visto["pos"] < visto["dur"] - 20 else 0)
         self.lettore.comando("loadfile", url, "replace", -1, {"start": str(inizio)})
         if voce["shorts"] and self.riga >= 0:
             voci = self.griglia.modello.voci
@@ -1974,6 +2026,7 @@ class Finestra(QWidget):
         if self.voce:
             salva_dati(self.dati)
         self.voce = None
+        self.ferma_piace()
         self.commenti.ferma()
         self.lato.show()
         self.setWindowTitle("PalVideo")
@@ -1993,6 +2046,7 @@ class Finestra(QWidget):
         elif nome == "messaggio":
             {"giu": lambda: self.rotella(1), "su": lambda: self.rotella(-1), "indietro": self.torna,
              "posizione": lambda: self.segna(*valore[1:3]), "sottotitoli": self.sottotitoli,
+             "impostazioni": lambda: QTimer.singleShot(0, self.menu_lettore),
              "fine": self.alla_fine}.get(valore[0], lambda: None)()
         elif nome == "errore":
             if self.voce:
@@ -2017,9 +2071,102 @@ class Finestra(QWidget):
                 self.scrivi_stato(T("mpv non è installato."))
 
     def segna(self, pos, dur):
+        self.punto = float(pos)
         visto = self.voce and self.visti.get(self.voce["id"])
         if visto and not self.voce["shorts"] and not self.finito:
             visto["pos"], visto["dur"] = round(float(pos)), round(float(dur))
+
+    def menu_lettore(self):
+        """Il menu dell'ingranaggio: qualità e lingua del video aperto."""
+        if not self.voce:
+            return
+        m = QMenu(self)
+
+        def ramo(nome, voci, ora, fai):
+            r = m.addMenu(nome)
+            for valore, scritta in voci:
+                a = r.addAction(scritta)
+                a.setCheckable(True)
+                a.setChecked(valore == ora)
+                a.triggered.connect(lambda _=False, x=valore: x != ora and fai(x))
+        massima = max(self.info.get("altezze") or [0])
+        # Dalla migliore; un video largo da 800 righe chiede comunque 1080p.
+        qualita = [q for q, sotto in zip(QUALITA, [0, *QUALITA]) if int(sotto) < massima or q == QUALITA[0]][::-1]
+        ora = next((q for q in qualita if int(q) <= int(self.limite(self.voce))), qualita[-1])
+        ramo(T("Qualità: ") + ora + "p", [(q, q + "p") for q in qualita], ora, self.qualita_dal_lettore)
+        lingue = self.info.get("lingue")
+        if lingue:
+            ora = self.lingua_di(self.voce, lingue)
+            nomi = {c: nome_lingua(c) + (f" ({T('originale')})" if si else "") for c, si in lingue.items()}
+            ramo(T("Lingua: ") + nomi.get(ora, "?"), sorted(nomi.items(), key=lambda v: (not lingue[v[0]], v[1])), ora,
+                 self.lingua_dal_lettore)
+        else:
+            m.addAction(T("Lingua: solo l'originale")).setEnabled(False)
+        m.addSeparator()
+        m.addAction(T("Impostazioni…")).triggered.connect(self.apri_impostazioni)
+        dove, largo = QCursor.pos(), m.sizeHint()
+        m.exec(QPoint(dove.x() - largo.width() // 2, dove.y() - largo.height() - int(24 * self.scala)))
+        m.deleteLater()
+
+    def qualita_dal_lettore(self, q):
+        self.imposta("qualita_shorts" if self.voce["shorts"] and self.dati["qualita_shorts"] else "qualita", q)
+        self.cambia_qualita()
+
+    def lingua_dal_lettore(self, codice):
+        self.lingue_scelte[self.voce["id"]] = codice
+        self.cambia_qualita()
+
+    def cambia_lingua_video(self):
+        """La nuova lingua preferita vale anche per i video dove se n'era scelta un'altra."""
+        self.lingue_scelte.clear()
+        self.cambia_qualita(solo_se_cambia=True)
+
+    def cambia_piace(self):
+        """Mette o toglie il «Mi piace» con l'account collegato: succede solo premendo il pulsante."""
+        account, ident = self.dati["account"], self.voce["id"]
+        if not account:
+            self.cambia_account()
+            return
+        if self.mette_piace:
+            return
+        self.ferma_piace()
+        prima = self.piace.get(ident)
+        self.piace[ident] = not prima
+
+        def fatto(righe, errore):
+            self.mette_piace = None
+            if not righe:
+                self.piace[ident] = prima
+                self.lettore.comando("show-text", self.accesso_perso(account) if errore == "no-access" else
+                                     T("Non riesco a salvare il «Mi piace»: ") + errore[:160], 6000)
+            if self.voce:
+                self.aggiorna_sotto()
+        self.mette_piace = YtDlp(self, [os.path.join(QUI, "account.py"), accessi.percorso(account), "piace", ident,
+                                        "no" if prima else "si"], fatto, sys.executable)
+        self.aggiorna_sotto()
+
+    def ferma_piace(self):
+        self.attesa_piace.stop()
+        if self.legge_piace:
+            self.legge_piace.annulla()
+            self.legge_piace = None
+
+    def leggi_piace(self):
+        """Se il video aperto piace già all'account; dopo un attimo, per non chiederlo di quelli solo sfogliati."""
+        self.ferma_piace()
+        account = self.dati["account"]
+        if not self.voce or not account or self.voce["id"] in self.piace:
+            return
+        ident = self.voce["id"]
+
+        def fatto(righe, _):
+            self.legge_piace = None
+            if righe and account == self.dati["account"]:
+                self.piace[ident] = bool(righe[0].get("piace"))
+                if self.voce:
+                    self.aggiorna_sotto()
+        self.legge_piace = YtDlp(self, [os.path.join(QUI, "account.py"), accessi.percorso(account), "piace", ident],
+                                 fatto, sys.executable)
 
     def sottotitoli(self):
         if self.info.get("sottotitoli"):
@@ -2111,7 +2258,8 @@ class Finestra(QWidget):
 
     def eventFilter(self, chi, e):
         if (e.type() == QEvent.Type.KeyPress and self.pagine.currentIndex() == 1
-                and self.isActiveWindow() and not self.campo.hasFocus() and not self.scrivi.testo.hasFocus()):
+                and self.isActiveWindow() and not QApplication.activePopupWidget() and not self.campo.hasFocus()
+                and not self.scrivi.testo.hasFocus()):
             return self.tasto(e)
         return super().eventFilter(chi, e)
 
@@ -2149,6 +2297,7 @@ class Finestra(QWidget):
         self.setWindowTitle(v["titolo"] + " — PalVideo")
         self.dettagli.setText(self.info.get("dettagli", ""))
         self.dettagli.setVisible(bool(self.dettagli.text()))
+        self.tasto_piace.setText(T("Mi piace ✓") if self.piace.get(v["id"]) else T("Mi piace"))
         self.tasto_dopo.setText(T("Salvato ✓") if self.salvato(v["id"]) else T("Guarda dopo"))
         self.tasto_lato.setVisible(not v["shorts"])
         self.tasto_commenti.setVisible(v["shorts"])
@@ -2184,17 +2333,24 @@ class Finestra(QWidget):
         self.imposta("qualita", self.scelta.currentData())
         self.cambia_qualita()
 
-    def cambia_qualita(self):
-        """Dopo un cambio di qualità gli indirizzi già trovati non valgono più; il video aperto riparte da dov'era."""
+    def cambia_qualita(self, solo_se_cambia=False):
+        """Riscegliee gli indirizzi per la qualità e la lingua volute; il video aperto riparte da dov'era."""
         self.scelta.blockSignals(True)
         self.scelta.setCurrentIndex(QUALITA.index(self.dati["qualita"]))
         self.scelta.blockSignals(False)
-        self.risolti.clear()
+        prima = self.voce and self.risolti.get(self.voce["id"])
+        for ident, (quando, _, info) in list(self.risolti.items()):
+            nuovi = self.scegli_hls({"formats": info["formati"]}, info["voce"])
+            if nuovi:
+                self.risolti[ident] = (quando, nuovi, dict(info, riserva=[]))
+            else:
+                del self.risolti[ident]
         for ident in list(self.risolvo):
             self.risolvo.pop(ident).annulla()
         if self.voce:
-            self.apri(self.voce)
-            self.ricomincia = True
+            dopo = self.risolti.get(self.voce["id"])
+            if not (solo_se_cambia and prima and dopo and prima[1] == dopo[1]):
+                self.apri(self.voce, 0 if self.voce.get("durata") == "LIVE" else self.punto)
 
     def regole(self):
         """Le opzioni di mpv che dipendono dalle impostazioni."""

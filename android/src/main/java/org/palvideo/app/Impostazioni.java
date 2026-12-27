@@ -63,6 +63,14 @@ public final class Impostazioni extends Activity {
                 T("Consuma meno batteria e dati; alcuni video saranno meno definiti.", "Uses less battery and data; some videos will be less sharp."));
 
         gruppo(T("Riproduzione", "Playback"));
+        List<String> l = new ArrayList<>(List.of(Dati.LINGUE)), parlate = new ArrayList<>();
+        l.sort((x, y) -> Scelte.nomeLingua(x).compareTo(Scelte.nomeLingua(y)));
+        for (String x : l) parlate.add(Scelte.nomeLingua(x));
+        l.add(0, "");
+        parlate.add(0, T("Originale", "Original"));
+        scelta("audio", "", T("Lingua dei video", "Video language"), l.toArray(new String[0]), parlate.toArray(new String[0]));
+        nota(T("Se il video è doppiato nella lingua che scegli parte così, altrimenti in originale. Per un video solo si cambia mentre lo guardi.",
+                "Videos dubbed in the language you choose start in it, the others in their original one. You can change a single video while watching it."));
         String[] veloci = new String[VELOCITA.length];
         for (int i = 0; i < veloci.length; i++) veloci[i] = (Dati.italiano ? VELOCITA[i].replace('.', ',') : VELOCITA[i]) + "×";
         scelta("velocita", "1", T("Velocità iniziale", "Starting speed"), VELOCITA, veloci);
@@ -74,13 +82,13 @@ public final class Impostazioni extends Activity {
 
         gruppo("Account");
         if (YouTube.collegato()) {
-            riga(T("Scollega l'account", "Disconnect account"), T("Collegato: vedi i tuoi consigliati e puoi commentare.",
-                    "Connected: you see your recommendations and can comment."), () -> chiedi(
+            riga(T("Scollega l'account", "Disconnect account"), T("Collegato: vedi i tuoi consigliati e puoi commentare e mettere «Mi piace».",
+                    "Connected: you see your recommendations and can comment and like."), () -> chiedi(
                     T("Scollego l'account da PalVideo?", "Disconnect your account from PalVideo?"), T("Scollega", "Disconnect"),
                     () -> Accesso.esci(this::disegna)));
         } else {
-            riga(T("Collega l'account", "Connect account"), T("Per vedere i tuoi consigliati e scrivere commenti.",
-                    "To see your recommendations and write comments."), () -> startActivityForResult(new Intent(this, Accesso.class), 1));
+            riga(T("Collega l'account", "Connect account"), T("Per vedere i tuoi consigliati, commentare e mettere «Mi piace».",
+                    "To see your recommendations, comment and like."), () -> startActivityForResult(new Intent(this, Accesso.class), 1));
         }
 
         gruppo(T("Aspetto", "Appearance"));
@@ -112,6 +120,10 @@ public final class Impostazioni extends Activity {
 
     private void gruppo(String nome) {
         righe.addView(testo(this, nome, 14, Dati.colore(), true), lp(PIENO, GIUSTO, 0, 18, 20, 18, 4));
+    }
+
+    private void nota(String s) {
+        righe.addView(testo(this, s, 13, TENUE, false), lp(PIENO, GIUSTO, 0, 18, 0, 18, 8));
     }
 
     private LinearLayout riga(String nome, String sotto, Runnable fai) {

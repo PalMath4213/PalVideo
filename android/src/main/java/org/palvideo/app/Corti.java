@@ -39,6 +39,10 @@ final class Corti extends RecyclerView implements Player.Listener {
 
         void condividi(Voce v);
 
+        void piace(Voce v);
+
+        void regola();
+
         void altri();
     }
 
@@ -161,7 +165,7 @@ final class Corti extends RecyclerView implements Player.Listener {
     static final class Pagina extends ViewHolder {
         AspectRatioFrameLayout quadro;
         TextureView video;
-        ImageView foto, pausa, dopo;
+        ImageView foto, pausa, dopo, piace;
         TextView titolo, canale, segui;
 
         Pagina(View v) {
@@ -218,8 +222,10 @@ final class Corti extends RecyclerView implements Player.Listener {
                 Dati.cambiaDopo(v);
                 scritte(p, v);
             }));
-            for (ImageView i : new ImageView[]{icona(c, Icona.COMMENTI, T("Commenti", "Comments"), () -> con(p, azioni::commenti)), p.dopo,
-                    icona(c, Icona.CONDIVIDI, T("Condividi", "Share"), () -> con(p, azioni::condividi))}) {
+            p.piace = icona(c, Icona.PIACE, T("Mi piace", "Like"), () -> con(p, azioni::piace));
+            for (ImageView i : new ImageView[]{p.piace, icona(c, Icona.COMMENTI, T("Commenti", "Comments"), () -> con(p, azioni::commenti)), p.dopo,
+                    icona(c, Icona.CONDIVIDI, T("Condividi", "Share"), () -> con(p, azioni::condividi)),
+                    icona(c, Icona.INGRANAGGIO, T("Qualità e lingua", "Quality and language"), () -> con(p, v -> azioni.regola()))}) {
                 i.setBackground(premibile(0x66000000, 25));
                 lato.addView(i, lp(dp(50), dp(50), 0, 0, 6, 0, 6));
             }
@@ -251,6 +257,8 @@ final class Corti extends RecyclerView implements Player.Listener {
             p.segui.setText(si ? T("Seguito ✓", "Following ✓") : T("Segui", "Follow"));
             scelto(p.segui, !si);
             p.segui.setVisibility(v.idCanale.isEmpty() ? GONE : VISIBLE);
+            p.piace.setImageDrawable(Boolean.TRUE.equals(Dati.PIACE.get(v.id)) ? new Icona(Icona.PIACE, Dati.colore(), dp(24)).piena()
+                    : new Icona(Icona.PIACE, 0xffffffff, dp(24)));
             p.dopo.setImageDrawable(new Icona(Icona.DOPO, Dati.trova(Dati.dopo, v.id) != null ? Dati.colore() : 0xffffffff, dp(24)));
         }
 
